@@ -1,0 +1,1783 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Minutes Pro - Hệ thống Tự động Sinh & Lưu trữ Biên bản Chuyên môn</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome 6 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Mammoth.js for .docx parsing -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+    <!-- PDF.js for .pdf parsing -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    
+    <!-- Firebase SDK Compat (Standalone HTML support) -->
+    <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore-compat.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        serif: ['"Times New Roman"', 'Times', 'serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        /* A4 Administrative Paper Styling (Nghị định 30/2020/NĐ-CP) */
+        .a4-paper {
+            font-family: "Times New Roman", Times, serif;
+            font-size: 13pt;
+            line-height: 1.45;
+            color: #000000;
+            background: #ffffff;
+            width: 100%;
+            max-width: 210mm;
+            min-height: 297mm;
+            padding: 20mm 15mm 20mm 30mm;
+            margin: 0 auto;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+            outline: none;
+            word-wrap: break-word;
+        }
+
+        @media (max-width: 768px) {
+            .a4-paper {
+                padding: 15mm 10mm;
+                font-size: 12pt;
+            }
+        }
+
+        .a4-paper p {
+            margin-top: 0;
+            margin-bottom: 6pt;
+            text-align: justify;
+        }
+
+        .a4-paper h1, .a4-paper h2, .a4-paper h3 {
+            font-family: "Times New Roman", Times, serif;
+            color: #000;
+        }
+
+        /* Borderless tables for Quốc hiệu & Chữ ký */
+        .a4-paper table.no-border,
+        .a4-paper table.no-border td,
+        .a4-paper table.no-border th {
+            border: none !important;
+            border-collapse: collapse;
+        }
+
+        /* Standard bordered tables for data/assignments */
+        .a4-paper table.data-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 10pt 0;
+        }
+        .a4-paper table.data-table td,
+        .a4-paper table.data-table th {
+            border: 1px solid #000 !important;
+            padding: 5pt 6pt;
+            vertical-align: top;
+        }
+        .a4-paper table.data-table th {
+            background-color: #f8fafc;
+            font-weight: bold;
+            text-align: center;
+        }
+
+        .a4-paper ul { list-style-type: disc; margin-left: 20pt; margin-bottom: 6pt; }
+        .a4-paper ol { list-style-type: decimal; margin-left: 20pt; margin-bottom: 6pt; }
+
+        /* Print Media Styles */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #editorPaper, #editorPaper * {
+                visibility: visible;
+            }
+            #editorPaper {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                max-width: none;
+                margin: 0;
+                padding: 0;
+                box-shadow: none;
+                border: none;
+            }
+            @page {
+                size: A4 portrait;
+                margin: 20mm 15mm 20mm 30mm;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans min-h-screen flex flex-col">
+
+    <!-- ==================== HEADER ==================== -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-[1600px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+            <!-- Logo & Brand -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-blue-700 text-white flex items-center justify-center shadow-md shrink-0">
+                    <i class="fa-solid fa-file-signature text-lg"></i>
+                </div>
+                <div class="leading-tight">
+                    <h1 class="font-bold text-slate-900 text-base sm:text-lg tracking-tight">AI Minutes Pro</h1>
+                    <p class="text-[11px] sm:text-xs text-slate-500 hidden sm:block">Hệ thống Tự động Sinh & Lưu trữ Biên bản Chuyên môn</p>
+                </div>
+            </div>
+
+            <!-- Main Navigation Tabs -->
+            <nav class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+                <button id="tabBtnWorkspace" onclick="switchTab('workspace')" class="px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-white text-indigo-700 shadow-sm flex items-center gap-2">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    <span>Soạn thảo & Sinh AI</span>
+                </button>
+                <button id="tabBtnArchive" onclick="switchTab('archive')" class="px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-slate-600 hover:text-slate-900 flex items-center gap-2">
+                    <i class="fa-solid fa-box-archive"></i>
+                    <span>Kho lưu trữ</span>
+                    <span id="archiveCountBadge" class="bg-slate-200 text-slate-700 text-[10px] font-bold px-1.5 py-0.5 rounded-full">0</span>
+                </button>
+            </nav>
+
+            <!-- Status Badges & Settings Button -->
+            <div class="flex items-center gap-2">
+                <!-- Gemini Status Badge -->
+                <button onclick="openSettingsModal('gemini')" title="Trạng thái Gemini API Key" class="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors" id="badgeGeminiStatus">
+                    <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+                    <span>Chưa có API Key</span>
+                </button>
+                <!-- Firebase Status Badge -->
+                <button onclick="openSettingsModal('firebase')" title="Trạng thái kết nối cơ sở dữ liệu" class="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors" id="badgeFirebaseStatus">
+                    <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                    <span>Lưu Cục bộ</span>
+                </button>
+                <!-- Settings Button -->
+                <button onclick="openSettingsModal('gemini')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-medium transition-colors flex items-center gap-2 shadow-sm">
+                    <i class="fa-solid fa-gear"></i>
+                    <span class="hidden sm:inline">Cài đặt API & Firebase</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ==================== MAIN CONTENT ==================== -->
+    <main class="flex-1 max-w-[1600px] w-full mx-auto p-4 sm:p-5">
+
+        <!-- ==================== TAB 1: WORKSPACE ==================== -->
+        <div id="viewWorkspace" class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            
+            <!-- LEFT COLUMN: CONFIGURATION & INPUTS (5 cols on lg) -->
+            <div class="lg:col-span-5 xl:col-span-4 space-y-4">
+                
+                <!-- Card 1: Document Input (Multi-format) -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                        <h2 class="font-semibold text-slate-800 text-sm flex items-center gap-2">
+                            <i class="fa-solid fa-file-arrow-up text-indigo-600"></i>
+                            1. Nạp văn bản yêu cầu / công văn
+                        </h2>
+                        <span class="text-[11px] text-slate-500 font-medium">.docx, .pdf, .txt</span>
+                    </div>
+                    <div class="p-4 space-y-3">
+                        <!-- Drag & Drop Zone -->
+                        <div id="dropZone" onclick="document.getElementById('fileInput').click()" class="border-2 border-dashed border-slate-300 hover:border-indigo-500 hover:bg-indigo-50/40 rounded-xl p-4 text-center cursor-pointer transition-all">
+                            <input type="file" id="fileInput" multiple accept=".docx,.pdf,.txt" class="hidden" onchange="handleFilesUpload(this.files)">
+                            <i class="fa-solid fa-cloud-arrow-up text-2xl text-indigo-500 mb-1.5"></i>
+                            <p class="text-xs font-medium text-slate-700">Kéo thả hoặc nhấn để chọn nhiều file</p>
+                            <p class="text-[11px] text-slate-400 mt-0.5">Hỗ trợ Word (.docx), PDF (.pdf), Văn bản (.txt)</p>
+                        </div>
+
+                        <!-- Uploaded Files List -->
+                        <div id="uploadedFilesList" class="space-y-2 hidden"></div>
+
+                        <!-- Direct Paste Textarea -->
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Hoặc dán trực tiếp nội dung văn bản chỉ đạo:</label>
+                            <textarea id="directTextInput" rows="3" placeholder="Dán nội dung công văn, kế hoạch, thông báo yêu cầu họp tổ..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none resize-y"></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card 2: Template & Administrative Info -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                        <h2 class="font-semibold text-slate-800 text-sm flex items-center gap-2">
+                            <i class="fa-solid fa-list-check text-indigo-600"></i>
+                            2. Chọn mẫu & Thông tin hành chính
+                        </h2>
+                    </div>
+                    <div class="p-4 space-y-3">
+                        <!-- Template Selector -->
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Mẫu biên bản chuyên môn:</label>
+                            <select id="templateSelect" onchange="handleTemplateChange()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-medium bg-white focus:ring-2 focus:ring-indigo-500 outline-none">
+                                <option value="trien_khai_van_ban">Biên bản họp Tổ chuyên môn triển khai & góp ý văn bản chỉ đạo</option>
+                                <option value="sinh_hoat_dinh_ky">Biên bản sinh hoạt tổ chuyên môn định kỳ</option>
+                                <option value="nghien_cuu_bai_hoc">Biên bản sinh hoạt chuyên môn theo nghiên cứu bài học</option>
+                                <option value="ra_soat_khgd">Biên bản họp rà soát, điều chỉnh Kế hoạch giáo dục</option>
+                                <option value="danh_gia_thi_dua">Biên bản đánh giá, xếp loại viên chức / bình xét thi đua</option>
+                                <option value="custom_docx">⭐ Nạp mẫu biên bản riêng của đơn vị (.docx)</option>
+                            </select>
+                        </div>
+
+                        <!-- Custom Docx Template Upload -->
+                        <div id="customTemplateBox" class="hidden bg-indigo-50 border border-indigo-200 rounded-xl p-3 space-y-2">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-semibold text-indigo-800"><i class="fa-solid fa-file-word mr-1"></i>Mẫu Word riêng của đơn vị</span>
+                                <button onclick="document.getElementById('customTemplateInput').click()" class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-medium rounded-lg transition">Chọn file .docx</button>
+                                <input type="file" id="customTemplateInput" accept=".docx" class="hidden" onchange="handleCustomTemplateUpload(this.files[0])">
+                            </div>
+                            <p id="customTemplateStatus" class="text-[11px] text-indigo-600">Chưa nạp file mẫu. AI sẽ tuân thủ chặt chẽ bố cục file mẫu bạn tải lên.</p>
+                        </div>
+
+                        <!-- Administrative Info Grid -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                            <div>
+                                <label class="block text-[11px] font-medium text-slate-500 mb-0.5">Đơn vị chủ quản</label>
+                                <input type="text" id="infoDonViChuQuan" value="SỞ GIÁO DỤC VÀ ĐÀO TẠO..." class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-indigo-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-medium text-slate-500 mb-0.5">Tên trường</label>
+                                <input type="text" id="infoTenTruong" value="TRƯỜNG THPT / THCS..." class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-indigo-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-medium text-slate-500 mb-0.5">Tổ chuyên môn</label>
+                                <input type="text" id="infoToChuyenMon" value="Tổ Toán - Tin học" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-indigo-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-medium text-slate-500 mb-0.5">Thời gian họp</label>
+                                <input type="text" id="infoThoiGian" value="14 giờ 00 phút, ngày 09/12/2026" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-indigo-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-medium text-slate-500 mb-0.5">Địa điểm</label>
+                                <input type="text" id="infoDiaDiem" value="Phòng Hội đồng sư phạm" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-indigo-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-medium text-slate-500 mb-0.5">Thành phần (Tổng/Có mặt/Vắng)</label>
+                                <input type="text" id="infoThanhPhan" value="12/12 đồng chí (Vắng: 0)" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-indigo-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-medium text-slate-500 mb-0.5">Chủ trì (Tổ trưởng)</label>
+                                <input type="text" id="infoChuTri" value="Nguyễn Văn A" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-indigo-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-medium text-slate-500 mb-0.5">Thư ký</label>
+                                <input type="text" id="infoThuKy" value="Trần Thị B" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-indigo-500 outline-none">
+                            </div>
+                        </div>
+
+                        <!-- Extra AI Instructions -->
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Yêu cầu bổ sung cho AI (tùy chọn):</label>
+                            <textarea id="extraPromptInput" rows="2" placeholder="VD: Nhấn mạnh giải pháp ôn thi tốt nghiệp, thêm 4 ý kiến phát biểu của giáo viên, lập bảng phân công nhiệm vụ cụ thể..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:ring-2 focus:ring-indigo-500 outline-none resize-y"></textarea>
+                        </div>
+
+                        <!-- Generate Button -->
+                        <button id="btnGenerateAI" onclick="generateMinutesWithAI()" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white font-semibold text-sm shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-sparkles"></i>
+                            <span>Tự động Sinh Biên bản bằng AI</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Model Fallback Progress Panel (Hidden by default) -->
+                <div id="aiProgressPanel" class="hidden bg-slate-900 text-slate-100 rounded-2xl p-4 shadow-lg border border-slate-700">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-bold uppercase tracking-wider text-indigo-400 flex items-center gap-2">
+                            <i id="aiProgressSpinner" class="fa-solid fa-circle-notch fa-spin"></i>
+                            Tiến trình xử lý & Dò Model Gemini
+                        </span>
+                        <button onclick="document.getElementById('aiProgressPanel').classList.add('hidden')" class="text-slate-400 hover:text-white text-xs"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                    <div id="aiProgressLog" class="text-[11px] font-mono space-y-1 max-h-40 overflow-y-auto pr-1 text-slate-300"></div>
+                </div>
+
+            </div>
+
+            <!-- RIGHT COLUMN: A4 EDITOR & AI REFINEMENT (7 cols on lg) -->
+            <div class="lg:col-span-7 xl:col-span-8 space-y-4">
+                
+                <!-- Action & Formatting Toolbar -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 space-y-2.5 sticky top-[72px] z-20">
+                    <!-- Top Row: Document Title & Primary Actions -->
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+                        <div class="flex items-center gap-2 flex-1 min-w-[200px]">
+                            <i class="fa-solid fa-file-lines text-indigo-600"></i>
+                            <input type="text" id="docTitleInput" value="Biên bản họp Tổ chuyên môn" placeholder="Nhập tiêu đề lưu trữ..." class="w-full text-sm font-semibold text-slate-800 bg-transparent border-b border-transparent hover:border-slate-300 focus:border-indigo-500 outline-none px-1 py-0.5">
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button onclick="saveCurrentToArchive()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium transition flex items-center gap-1.5 shadow-sm">
+                                <i class="fa-solid fa-cloud-arrow-up"></i>
+                                <span>Lưu vào Kho</span>
+                            </button>
+                            <button onclick="exportToWord()" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition flex items-center gap-1.5 shadow-sm">
+                                <i class="fa-solid fa-file-word"></i>
+                                <span>Tải Word (.doc)</span>
+                            </button>
+                            <button onclick="window.print()" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-800 text-white text-xs font-medium transition flex items-center gap-1.5 shadow-sm">
+                                <i class="fa-solid fa-print"></i>
+                                <span>In / PDF</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Bottom Row: Rich Text Formatting Buttons -->
+                    <div class="flex flex-wrap items-center gap-1 text-slate-700">
+                        <button onclick="execCmd('undo')" title="Hoàn tác" class="p-1.5 w-8 h-8 rounded hover:bg-slate-100 text-xs"><i class="fa-solid fa-rotate-left"></i></button>
+                        <button onclick="execCmd('redo')" title="Làm lại" class="p-1.5 w-8 h-8 rounded hover:bg-slate-100 text-xs"><i class="fa-solid fa-rotate-right"></i></button>
+                        <div class="w-px h-5 bg-slate-200 mx-1"></div>
+                        <button onclick="execCmd('bold')" title="In đậm" class="p-1.5 w-8 h-8 rounded hover:bg-slate-100 text-xs font-bold"><i class="fa-solid fa-bold"></i></button>
+                        <button onclick="execCmd('italic')" title="In nghiêng" class="p-1.5 w-8 h-8 rounded hover:bg-slate-100 text-xs"><i class="fa-solid fa-italic"></i></button>
+                        <button onclick="execCmd('underline')" title="Gạch chân" class="p-1.5 w-8 h-8 rounded hover:bg-slate-100 text-xs"><i class="fa-solid fa-underline"></i></button>
+                        <div class="w-px h-5 bg-slate-200 mx-1"></div>
+                        <button onclick="execCmd('justifyLeft')" title="Căn trái" class="p-1.5 w-8 h-8 rounded hover:bg-slate-100 text-xs"><i class="fa-solid fa-align-left"></i></button>
+                        <button onclick="execCmd('justifyCenter')" title="Căn giữa" class="p-1.5 w-8 h-8 rounded hover:bg-slate-100 text-xs"><i class="fa-solid fa-align-center"></i></button>
+                        <button onclick="execCmd('justifyRight')" title="Căn phải" class="p-1.5 w-8 h-8 rounded hover:bg-slate-100 text-xs"><i class="fa-solid fa-align-right"></i></button>
+                        <button onclick="execCmd('justifyFull')" title="Căn đều" class="p-1.5 w-8 h-8 rounded hover:bg-slate-100 text-xs"><i class="fa-solid fa-align-justify"></i></button>
+                        <div class="w-px h-5 bg-slate-200 mx-1"></div>
+                        <button onclick="execCmd('insertUnorderedList')" title="Danh sách chấm tròn" class="p-1.5 w-8 h-8 rounded hover:bg-slate-100 text-xs"><i class="fa-solid fa-list-ul"></i></button>
+                        <button onclick="execCmd('insertOrderedList')" title="Danh sách đánh số" class="p-1.5 w-8 h-8 rounded hover:bg-slate-100 text-xs"><i class="fa-solid fa-list-ol"></i></button>
+                        <button onclick="insertAssignmentTable()" title="Chèn bảng phân công nhiệm vụ" class="px-2 h-8 rounded hover:bg-slate-100 text-xs flex items-center gap-1 font-medium text-indigo-700"><i class="fa-solid fa-table"></i><span class="hidden sm:inline">Chèn bảng</span></button>
+                        <div class="w-px h-5 bg-slate-200 mx-1"></div>
+                        <button onclick="changeEditorFontSize(-1)" title="Giảm cỡ chữ" class="px-2 h-8 rounded hover:bg-slate-100 text-xs font-semibold">A-</button>
+                        <button onclick="changeEditorFontSize(1)" title="Tăng cỡ chữ" class="px-2 h-8 rounded hover:bg-slate-100 text-xs font-semibold">A+</button>
+                        <span id="lastModelBadge" class="ml-auto text-[11px] font-medium text-indigo-600 bg-indigo-50 px-2 py-1 rounded-md hidden"></span>
+                    </div>
+                </div>
+
+                <!-- AI Refinement / Addition Box -->
+                <div class="bg-gradient-to-r from-indigo-50 via-white to-blue-50 rounded-2xl border border-indigo-200 p-4 shadow-sm space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h3 class="text-xs font-bold text-indigo-900 flex items-center gap-1.5">
+                            <i class="fa-solid fa-wand-magic-sparkles text-indigo-600"></i>
+                            Yêu cầu AI sinh thêm / chỉnh sửa trực tiếp biên bản
+                        </h3>
+                        <!-- 2 Clear Modes -->
+                        <div class="flex items-center gap-3 text-xs">
+                            <label class="flex items-center gap-1.5 cursor-pointer font-medium text-slate-700">
+                                <input type="radio" name="aiRefineMode" value="update_all" checked class="text-indigo-600 focus:ring-indigo-500">
+                                <span>Cập nhật toàn bộ biên bản</span>
+                            </label>
+                            <label class="flex items-center gap-1.5 cursor-pointer font-medium text-slate-700">
+                                <input type="radio" name="aiRefineMode" value="append_before_sig" class="text-indigo-600 focus:ring-indigo-500">
+                                <span>Sinh thêm & chèn trước chữ ký</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Quick Suggestion Chips -->
+                    <div class="flex flex-wrap gap-1.5">
+                        <button onclick="setRefinePrompt('Bổ sung thêm 3-4 ý kiến thảo luận chi tiết, thực tế của các giáo viên trong tổ')" class="px-2.5 py-1 rounded-full bg-white border border-indigo-200 hover:bg-indigo-100 text-[11px] text-indigo-800 transition">+ Ý kiến thảo luận chi tiết</button>
+                        <button onclick="setRefinePrompt('Thêm bảng phân công nhiệm vụ cụ thể gồm các cột: STT, Nội dung công việc, Người thực hiện, Thời hạn hoàn thành, Ghi chú')" class="px-2.5 py-1 rounded-full bg-white border border-indigo-200 hover:bg-indigo-100 text-[11px] text-indigo-800 transition">+ Bảng phân công nhiệm vụ</button>
+                        <button onclick="setRefinePrompt('Viết lại phần Kết luận và Nghị quyết sắc bén, rõ ràng, có chỉ tiêu cụ thể hơn')" class="px-2.5 py-1 rounded-full bg-white border border-indigo-200 hover:bg-indigo-100 text-[11px] text-indigo-800 transition">+ Kết luận & Nghị quyết sắc bén</button>
+                        <button onclick="setRefinePrompt('Rà soát và chuẩn hóa toàn bộ văn phong hành chính sư phạm theo Nghị định 30/2020/NĐ-CP')" class="px-2.5 py-1 rounded-full bg-white border border-indigo-200 hover:bg-indigo-100 text-[11px] text-indigo-800 transition">+ Chuẩn hóa văn phong hành chính</button>
+                    </div>
+
+                    <!-- Input + Submit -->
+                    <div class="flex gap-2">
+                        <input type="text" id="refinePromptInput" placeholder="Nhập yêu cầu chỉnh sửa hoặc nội dung muốn AI viết thêm..." class="flex-1 rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs focus:ring-2 focus:ring-indigo-500 outline-none">
+                        <button id="btnRefineAI" onclick="refineMinutesWithAI()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition flex items-center gap-1.5 shrink-0 shadow-sm">
+                            <i class="fa-solid fa-paper-plane"></i>
+                            <span>Thực hiện</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- A4 Editable Paper -->
+                <div class="bg-slate-200/70 rounded-2xl p-3 sm:p-6 overflow-x-auto border border-slate-300/60">
+                    <div id="editorPaper" class="a4-paper" contenteditable="true" spellcheck="false">
+                        <!-- Default Administrative Template (Nghị định 30/2020/NĐ-CP) -->
+                        <table class="no-border" style="width: 100%; margin-bottom: 12pt;">
+                            <tr>
+                                <td style="width: 45%; text-align: center; vertical-align: top;">
+                                    <p style="text-align: center; margin-bottom: 2pt; font-size: 12pt;">SỞ GIÁO DỤC VÀ ĐÀO TẠO...</p>
+                                    <p style="text-align: center; margin-bottom: 2pt; font-size: 12pt;"><strong>TRƯỜNG THPT / THCS...</strong></p>
+                                    <p style="text-align: center; margin-bottom: 2pt; font-size: 12pt;"><strong>TỔ TOÁN - TIN HỌC</strong></p>
+                                    <p style="text-align: center; margin-top: 2pt;">&mdash;&mdash;&mdash;&mdash;&mdash;</p>
+                                </td>
+                                <td style="width: 55%; text-align: center; vertical-align: top;">
+                                    <p style="text-align: center; margin-bottom: 2pt; font-size: 12pt;"><strong>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</strong></p>
+                                    <p style="text-align: center; margin-bottom: 2pt; font-size: 13pt;"><strong>Độc lập - Tự do - Hạnh phúc</strong></p>
+                                    <p style="text-align: center; margin-top: 2pt;">&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;</p>
+                                </td>
+                            </tr>
+                        </table>
+
+                        <p style="text-align: center; font-size: 14pt; font-weight: bold; margin-top: 12pt; margin-bottom: 4pt;">BIÊN BẢN HỌP TỔ CHUYÊN MÔN</p>
+                        <p style="text-align: center; font-style: italic; margin-bottom: 14pt;">(V/v: Triển khai nhiệm vụ chuyên môn và thảo luận văn bản chỉ đạo)</p>
+
+                        <p><strong>I. THỜI GIAN, ĐỊA ĐIỂM, THÀNH PHẦN</strong></p>
+                        <p>1. Thời gian: 14 giờ 00 phút, ngày 09 tháng 12 năm 2026.</p>
+                        <p>2. Địa điểm: Phòng Hội đồng sư phạm.</p>
+                        <p>3. Thành phần tham dự: Tổng số 12 đồng chí; Có mặt: 12 đồng chí; Vắng mặt: 0 đồng chí.</p>
+                        <p>4. Chủ trì: Đồng chí Nguyễn Văn A - Tổ trưởng chuyên môn.</p>
+                        <p>5. Thư ký: Đồng chí Trần Thị B - Giáo viên.</p>
+
+                        <p style="margin-top: 10pt;"><strong>II. NỘI DUNG CUỘC HỌP</strong></p>
+                        <p><em>(Hãy nạp văn bản chỉ đạo ở cột bên trái và nhấn nút "Tự động Sinh Biên bản bằng AI" để hệ thống tự động soạn thảo nội dung chi tiết, hoặc gõ trực tiếp tại đây...)</em></p>
+
+                        <p style="margin-top: 10pt;"><strong>III. KẾT LUẬN VÀ BIỂU QUYẾT</strong></p>
+                        <p>- 100% thành viên tham dự nhất trí với các nội dung đã triển khai và phân công.</p>
+                        <p>- Biên bản kết thúc vào hồi 16 giờ 00 phút cùng ngày, đã được thông qua trước toàn thể tổ chuyên môn.</p>
+
+                        <table class="no-border signature-block" style="width: 100%; margin-top: 20pt;">
+                            <tr>
+                                <td style="width: 50%; text-align: center; vertical-align: top;">
+                                    <p style="text-align: center; font-weight: bold; margin-bottom: 45pt;">THƯ KÝ</p>
+                                    <p style="text-align: center; font-weight: bold;">Trần Thị B</p>
+                                </td>
+                                <td style="width: 50%; text-align: center; vertical-align: top;">
+                                    <p style="text-align: center; font-weight: bold; margin-bottom: 45pt;">CHỦ TRÌ (TỔ TRƯỞNG)</p>
+                                    <p style="text-align: center; font-weight: bold;">Nguyễn Văn A</p>
+                                </td>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- ==================== TAB 2: ARCHIVE ==================== -->
+        <div id="viewArchive" class="hidden space-y-5">
+            
+            <!-- Storage Mode Banner -->
+            <div id="storageInfoBanner" class="rounded-2xl p-4 border flex flex-wrap items-center justify-between gap-3 bg-amber-50 border-amber-200 text-amber-900">
+                <div class="flex items-center gap-3">
+                    <i class="fa-solid fa-database text-xl text-amber-600"></i>
+                    <div>
+                        <p class="text-sm font-semibold" id="storageBannerTitle">Đang sử dụng chế độ Lưu trữ Cục bộ (LocalStorage)</p>
+                        <p class="text-xs opacity-80" id="storageBannerDesc">Dữ liệu hiện lưu trên trình duyệt này. Kết nối Firebase Firestore để đồng bộ đám mây an toàn.</p>
+                    </div>
+                </div>
+                <button onclick="openSettingsModal('firebase')" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition shadow-sm">
+                    <i class="fa-solid fa-plug mr-1"></i> Cấu hình Firebase ngay
+                </button>
+            </div>
+
+            <!-- Stats Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center text-xl">
+                        <i class="fa-solid fa-folder-open"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs font-medium text-slate-500">Tổng số biên bản</p>
+                        <p id="statTotal" class="text-2xl font-bold text-slate-900">0</p>
+                    </div>
+                </div>
+                <div class="bg-white rounded-2xl border border-indigo-100 p-4 shadow-sm flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-xl">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs font-medium text-indigo-600">Sinh từ Gemini AI</p>
+                        <p id="statAI" class="text-2xl font-bold text-indigo-900">0</p>
+                    </div>
+                </div>
+                <div class="bg-white rounded-2xl border border-emerald-100 p-4 shadow-sm flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl">
+                        <i class="fa-solid fa-file-word"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs font-medium text-emerald-600">Tải lên từ file Word</p>
+                        <p id="statWord" class="text-2xl font-bold text-emerald-900">0</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Filter, Search & Upload Word Button -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+                <!-- Filter Tabs -->
+                <div class="flex items-center bg-slate-100 p-1 rounded-xl">
+                    <button onclick="setArchiveFilter('all')" id="filterBtnAll" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition">Tất cả</button>
+                    <button onclick="setArchiveFilter('gemini_ai')" id="filterBtnAI" class="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-indigo-700 transition">Sinh từ Gemini AI</button>
+                    <button onclick="setArchiveFilter('word_upload')" id="filterBtnWord" class="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-emerald-700 transition">Tải lên từ file Word</button>
+                </div>
+
+                <!-- Search & Upload Word -->
+                <div class="flex flex-wrap items-center gap-2 flex-1 sm:flex-initial justify-end">
+                    <div class="relative flex-1 sm:w-64">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                        <input type="text" id="archiveSearchInput" oninput="renderArchiveList()" placeholder="Tìm tiêu đề, nội dung, ngày..." class="w-full pl-8 pr-3 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                    <button onclick="openUploadWordModal()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition flex items-center gap-1.5 shadow-sm shrink-0">
+                        <i class="fa-solid fa-file-arrow-up"></i>
+                        <span>Tải lên Biên bản từ file Word (.docx)</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Archive Items Grid -->
+            <div id="archiveGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                <!-- Rendered dynamically -->
+            </div>
+
+            <!-- Empty State -->
+            <div id="archiveEmptyState" class="hidden bg-white rounded-2xl border border-slate-200 p-12 text-center">
+                <div class="w-16 h-16 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center text-2xl mx-auto mb-3">
+                    <i class="fa-solid fa-box-open"></i>
+                </div>
+                <h3 class="text-sm font-bold text-slate-800">Chưa có biên bản nào trong mục này</h3>
+                <p class="text-xs text-slate-500 mt-1">Bạn có thể sinh biên bản mới bằng Gemini AI hoặc tải lên file Word (.docx) có sẵn.</p>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- ==================== MODAL: SETTINGS (GEMINI & FIREBASE) ==================== -->
+    <div id="settingsModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-xl w-full shadow-2xl overflow-hidden border border-slate-200 flex flex-col max-h-[90vh]">
+            <!-- Modal Header -->
+            <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                <h3 class="font-bold text-slate-900 text-base flex items-center gap-2">
+                    <i class="fa-solid fa-sliders text-indigo-600"></i>
+                    Cài đặt Hệ thống
+                </h3>
+                <button onclick="closeModal('settingsModal')" class="w-8 h-8 rounded-lg hover:bg-slate-200 text-slate-500 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+
+            <!-- Modal Tabs -->
+            <div class="flex border-b border-slate-200 px-5 pt-2 gap-4 bg-slate-50">
+                <button id="settingsTabGemini" onclick="switchSettingsTab('gemini')" class="pb-2.5 text-xs font-bold border-b-2 border-indigo-600 text-indigo-700">1. Gemini API Key</button>
+                <button id="settingsTabFirebase" onclick="switchSettingsTab('firebase')" class="pb-2.5 text-xs font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800">2. Kết nối Firebase Firestore</button>
+            </div>
+
+            <!-- Modal Body -->
+            <div class="p-5 overflow-y-auto space-y-4">
+                
+                <!-- Panel 1: Gemini API -->
+                <div id="settingsPanelGemini" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Gemini API Key (Google AI Studio)</label>
+                        <div class="flex gap-2">
+                            <div class="relative flex-1">
+                                <input type="password" id="inputGeminiKey" placeholder="AIzaSy..." class="w-full rounded-xl border border-slate-300 pl-3 pr-10 py-2.5 text-xs font-mono focus:ring-2 focus:ring-indigo-500 outline-none">
+                                <button type="button" onclick="toggleKeyVisibility()" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700">
+                                    <i id="eyeIcon" class="fa-solid fa-eye"></i>
+                                </button>
+                            </div>
+                            <button onclick="saveGeminiKey()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">Lưu Key</button>
+                        </div>
+                        <p class="text-[11px] text-slate-500 mt-1.5">Key được lưu an toàn trên trình duyệt của bạn (localStorage). Hệ thống tích hợp cơ chế <strong>tự động dò qua các model</strong> nếu gặp lỗi hạn mức hoặc không khả dụng.</p>
+                    </div>
+
+                    <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200 space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold text-slate-800">Kiểm tra kết nối & Dò Model khả dụng</span>
+                            <button id="btnTestGemini" onclick="testGeminiConnection()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-medium transition flex items-center gap-1.5">
+                                <i class="fa-solid fa-stethoscope"></i>
+                                <span>Kiểm tra & Dò Model</span>
+                            </button>
+                        </div>
+                        <div id="testGeminiOutput" class="text-[11px] font-mono bg-slate-900 text-slate-200 rounded-lg p-3 hidden max-h-40 overflow-y-auto space-y-1"></div>
+                    </div>
+                </div>
+
+                <!-- Panel 2: Firebase -->
+                <div id="settingsPanelFirebase" class="hidden space-y-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Cấu hình Firebase (firebaseConfig)</label>
+                        <textarea id="inputFirebaseConfig" rows="6" placeholder='Dán JSON chuẩn hoặc copy nguyên đoạn const firebaseConfig = { apiKey: "...", projectId: "...", ... }; từ Firebase Console' class="w-full rounded-xl border border-slate-300 p-3 text-xs font-mono focus:ring-2 focus:ring-indigo-500 outline-none"></textarea>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Tên Collection Firestore</label>
+                        <input type="text" id="inputFirebaseCollection" value="bien_ban_chuyen_mon" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 pt-1">
+                        <button onclick="saveAndConnectFirebase()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-plug-circle-check"></i>
+                            <span>Lưu & Kiểm tra kết nối</span>
+                        </button>
+                        <button onclick="disconnectFirebase()" class="px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition">
+                            Ngắt kết nối (Dùng Cục bộ)
+                        </button>
+                    </div>
+                    <div id="firebaseTestStatus" class="text-xs hidden p-3 rounded-xl"></div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: UPLOAD WORD TO ARCHIVE ==================== -->
+    <div id="uploadWordModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden border border-slate-200">
+            <div class="px-5 py-4 bg-emerald-50 border-b border-emerald-100 flex items-center justify-between">
+                <h3 class="font-bold text-emerald-900 text-sm flex items-center gap-2">
+                    <i class="fa-solid fa-file-word text-emerald-600 text-lg"></i>
+                    Tải lên Biên bản từ file Word (.docx)
+                </h3>
+                <button onclick="closeModal('uploadWordModal')" class="w-8 h-8 rounded-lg hover:bg-emerald-100 text-emerald-700 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="p-5 space-y-3.5">
+                <div onclick="document.getElementById('archiveWordFileInput').click()" class="border-2 border-dashed border-emerald-300 hover:border-emerald-500 bg-emerald-50/40 rounded-xl p-5 text-center cursor-pointer transition">
+                    <input type="file" id="archiveWordFileInput" accept=".docx" class="hidden" onchange="handleArchiveWordFileSelect(this.files[0])">
+                    <i class="fa-solid fa-file-arrow-up text-2xl text-emerald-600 mb-1.5"></i>
+                    <p id="archiveWordFileName" class="text-xs font-semibold text-emerald-900">Nhấn để chọn file Biên bản (.docx) từ máy tính</p>
+                    <p class="text-[11px] text-emerald-600 mt-0.5">Hệ thống tự động chuyển đổi sang định dạng HTML sạch để xem & sửa trực tuyến</p>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Tiêu đề biên bản *</label>
+                    <input type="text" id="uploadWordTitle" placeholder="VD: Biên bản họp tổ chuyên môn tháng 12/2026" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:ring-2 focus:ring-emerald-500 outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Ngày họp</label>
+                        <input type="date" id="uploadWordDate" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:ring-2 focus:ring-emerald-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Ghi chú / Tổ chuyên môn</label>
+                        <input type="text" id="uploadWordNote" placeholder="VD: Tổ Toán - Tin" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:ring-2 focus:ring-emerald-500 outline-none">
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button onclick="closeModal('uploadWordModal')" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">Hủy</button>
+                    <button id="btnSaveUploadedWord" onclick="saveUploadedWordToArchive()" disabled class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-cloud-arrow-up"></i>
+                        <span>Lưu vào Kho lưu trữ</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: PREVIEW DOCUMENT / EXTRACTED TEXT ==================== -->
+    <div id="previewModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-4xl w-full shadow-2xl overflow-hidden border border-slate-200 flex flex-col max-h-[90vh]">
+            <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                <h3 id="previewModalTitle" class="font-bold text-slate-900 text-sm truncate pr-4">Xem trước nội dung</h3>
+                <button onclick="closeModal('previewModal')" class="w-8 h-8 rounded-lg hover:bg-slate-200 text-slate-500 flex items-center justify-center shrink-0"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div id="previewModalBody" class="p-6 overflow-y-auto bg-slate-100 flex-1"></div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: CONFIRMATION ==================== -->
+    <div id="confirmModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full shadow-2xl p-5 border border-slate-200 space-y-4">
+            <div class="flex items-start gap-3">
+                <div class="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+                <div>
+                    <h3 class="font-bold text-slate-900 text-sm" id="confirmTitle">Xác nhận xóa</h3>
+                    <p class="text-xs text-slate-600 mt-1" id="confirmMessage">Bạn có chắc chắn muốn thực hiện thao tác này?</p>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2">
+                <button onclick="closeModal('confirmModal')" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">Hủy</button>
+                <button id="confirmOkBtn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold">Xác nhận xóa</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== TOAST CONTAINER ==================== -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+    <!-- ==================== APPLICATION LOGIC ==================== -->
+    <script>
+        // Configure PDF.js Worker
+        if (typeof pdfjsLib !== 'undefined') {
+            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        }
+
+        // ==================== STATE MANAGEMENT ====================
+        const STORAGE_KEYS = {
+            GEMINI_KEY: 'ai_minutes_gemini_key',
+            FIREBASE_CFG: 'ai_minutes_firebase_config',
+            FIREBASE_COL: 'ai_minutes_firebase_collection',
+            LOCAL_ARCHIVE: 'ai_minutes_local_archive'
+        };
+
+        const PRIORITY_MODELS = [
+            'gemini-2.5-flash',
+            'gemini-2.5-pro',
+            'gemini-2.0-flash',
+            'gemini-2.0-flash-lite',
+            'gemini-1.5-flash',
+            'gemini-1.5-pro',
+            'gemini-1.5-flash-8b'
+        ];
+
+        const appState = {
+            uploadedFiles: [], // { id, name, text, chars }
+            customTemplateHtml: '',
+            customTemplateName: '',
+            lastUsedModel: '',
+            editorFontSizePt: 13,
+            archiveItems: [],
+            archiveFilter: 'all', // 'all' | 'gemini_ai' | 'word_upload'
+            pendingWordHtml: '',
+            firebase: {
+                connected: false,
+                app: null,
+                db: null,
+                collectionName: 'bien_ban_chuyen_mon'
+            }
+        };
+
+        // ==================== INITIALIZATION ====================
+        window.addEventListener('DOMContentLoaded', async () => {
+            // Set default date for upload modal
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('uploadWordDate').value = today;
+
+            // Load Gemini Key
+            const savedKey = localStorage.getItem(STORAGE_KEYS.GEMINI_KEY) || '';
+            document.getElementById('inputGeminiKey').value = savedKey;
+            updateGeminiBadge();
+
+            // Load Firebase Config & Auto-connect
+            const savedCol = localStorage.getItem(STORAGE_KEYS.FIREBASE_COL) || 'bien_ban_chuyen_mon';
+            document.getElementById('inputFirebaseCollection').value = savedCol;
+            appState.firebase.collectionName = savedCol;
+
+            const savedFbCfg = localStorage.getItem(STORAGE_KEYS.FIREBASE_CFG);
+            if (savedFbCfg) {
+                document.getElementById('inputFirebaseConfig').value = savedFbCfg;
+                await initFirebaseFromString(savedFbCfg, savedCol, true);
+            } else {
+                updateFirebaseBadge(false);
+                await loadArchiveData();
+            }
+
+            // Setup Drag & Drop
+            setupDragAndDrop();
+        });
+
+        // ==================== UI HELPERS & NAVIGATION ====================
+        function switchTab(tab) {
+            const ws = document.getElementById('viewWorkspace');
+            const ar = document.getElementById('viewArchive');
+            const btnWs = document.getElementById('tabBtnWorkspace');
+            const btnAr = document.getElementById('tabBtnArchive');
+
+            if (tab === 'workspace') {
+                ws.classList.remove('hidden');
+                ar.classList.add('hidden');
+                btnWs.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-white text-indigo-700 shadow-sm flex items-center gap-2';
+                btnAr.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-slate-600 hover:text-slate-900 flex items-center gap-2';
+            } else {
+                ws.classList.add('hidden');
+                ar.classList.remove('hidden');
+                btnAr.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-white text-indigo-700 shadow-sm flex items-center gap-2';
+                btnWs.className = 'px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-slate-600 hover:text-slate-900 flex items-center gap-2';
+                loadArchiveData();
+            }
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const colors = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                warning: 'bg-amber-500 text-white',
+                info: 'bg-slate-800 text-white'
+            };
+            const icons = {
+                success: 'fa-circle-check',
+                error: 'fa-circle-exclamation',
+                warning: 'fa-triangle-exclamation',
+                info: 'fa-circle-info'
+            };
+            const el = document.createElement('div');
+            el.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg text-xs font-medium transition-all transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+            el.innerHTML = `<i class="fa-solid ${icons[type] || icons.info} text-sm shrink-0"></i><span class="flex-1">${message}</span>`;
+            container.appendChild(el);
+            requestAnimationFrame(() => {
+                el.classList.remove('translate-y-2', 'opacity-0');
+            });
+            setTimeout(() => {
+                el.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => el.remove(), 300);
+            }, 4000);
+        }
+
+        function openModal(id) {
+            const m = document.getElementById(id);
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        }
+
+        function closeModal(id) {
+            const m = document.getElementById(id);
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        }
+
+        function openSettingsModal(tab = 'gemini') {
+            switchSettingsTab(tab);
+            openModal('settingsModal');
+        }
+
+        function switchSettingsTab(tab) {
+            const pG = document.getElementById('settingsPanelGemini');
+            const pF = document.getElementById('settingsPanelFirebase');
+            const tG = document.getElementById('settingsTabGemini');
+            const tF = document.getElementById('settingsTabFirebase');
+            if (tab === 'gemini') {
+                pG.classList.remove('hidden'); pF.classList.add('hidden');
+                tG.className = 'pb-2.5 text-xs font-bold border-b-2 border-indigo-600 text-indigo-700';
+                tF.className = 'pb-2.5 text-xs font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800';
+            } else {
+                pF.classList.remove('hidden'); pG.classList.add('hidden');
+                tF.className = 'pb-2.5 text-xs font-bold border-b-2 border-indigo-600 text-indigo-700';
+                tG.className = 'pb-2.5 text-xs font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800';
+            }
+        }
+
+        function showConfirm(title, message, onConfirm) {
+            document.getElementById('confirmTitle').textContent = title;
+            document.getElementById('confirmMessage').textContent = message;
+            const okBtn = document.getElementById('confirmOkBtn');
+            const newBtn = okBtn.cloneNode(true);
+            okBtn.parentNode.replaceChild(newBtn, okBtn);
+            newBtn.addEventListener('click', () => {
+                closeModal('confirmModal');
+                onConfirm();
+            });
+            openModal('confirmModal');
+        }
+
+        // ==================== 1. MULTI-FORMAT FILE PARSING ====================
+        function setupDragAndDrop() {
+            const dz = document.getElementById('dropZone');
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(evt => {
+                dz.addEventListener(evt, e => { e.preventDefault(); e.stopPropagation(); });
+            });
+            ['dragenter', 'dragover'].forEach(evt => {
+                dz.addEventListener(evt, () => dz.classList.add('border-indigo-500', 'bg-indigo-50'));
+            });
+            ['dragleave', 'drop'].forEach(evt => {
+                dz.addEventListener(evt, () => dz.classList.remove('border-indigo-500', 'bg-indigo-50'));
+            });
+            dz.addEventListener('drop', e => {
+                if (e.dataTransfer.files.length) handleFilesUpload(e.dataTransfer.files);
+            });
+        }
+
+        async function handleFilesUpload(fileList) {
+            const files = Array.from(fileList);
+            for (const file of files) {
+                try {
+                    const ext = file.name.split('.').pop().toLowerCase();
+                    let extractedText = '';
+
+                    if (ext === 'docx') {
+                        const arrayBuffer = await file.arrayBuffer();
+                        const result = await mammoth.extractRawText({ arrayBuffer });
+                        extractedText = result.value.trim();
+                    } else if (ext === 'pdf') {
+                        extractedText = await extractTextFromPDF(file);
+                    } else if (ext === 'txt') {
+                        extractedText = (await file.text()).trim();
+                    } else {
+                        showToast(`Định dạng .${ext} không được hỗ trợ (${file.name})`, 'warning');
+                        continue;
+                    }
+
+                    if (!extractedText) {
+                        showToast(`Không trích xuất được chữ từ file ${file.name}`, 'warning');
+                        continue;
+                    }
+
+                    appState.uploadedFiles.push({
+                        id: 'f_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+                        name: file.name,
+                        text: extractedText,
+                        chars: extractedText.length
+                    });
+                    showToast(`Đã nạp: ${file.name}`, 'success');
+                } catch (err) {
+                    console.error(err);
+                    showToast(`Lỗi đọc file ${file.name}: ${err.message}`, 'error');
+                }
+            }
+            document.getElementById('fileInput').value = '';
+            renderUploadedFiles();
+        }
+
+        async function extractTextFromPDF(file) {
+            const arrayBuffer = await file.arrayBuffer();
+            const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+            let fullText = '';
+            for (let i = 1; i <= pdf.numPages; i++) {
+                const page = await pdf.getPage(i);
+                const content = await page.getTextContent();
+                const pageText = content.items.map(item => item.str).join(' ');
+                fullText += pageText + '\n';
+            }
+            return fullText.trim();
+        }
+
+        function renderUploadedFiles() {
+            const listEl = document.getElementById('uploadedFilesList');
+            if (appState.uploadedFiles.length === 0) {
+                listEl.classList.add('hidden');
+                listEl.innerHTML = '';
+                return;
+            }
+            listEl.classList.remove('hidden');
+            listEl.innerHTML = appState.uploadedFiles.map(f => `
+                <div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+                    <div class="min-w-0 flex-1">
+                        <p class="text-xs font-semibold text-slate-800 truncate" title="${escapeHtml(f.name)}">
+                            <i class="fa-solid fa-file-lines text-indigo-500 mr-1.5"></i>${escapeHtml(f.name)}
+                        </p>
+                        <p class="text-[10px] text-slate-500">${f.chars.toLocaleString('vi-VN')} ký tự</p>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button onclick="previewUploadedFile('${f.id}')" title="Xem nội dung trích xuất" class="p-1.5 rounded-lg hover:bg-indigo-100 text-indigo-600 text-xs"><i class="fa-solid fa-eye"></i></button>
+                        <button onclick="removeUploadedFile('${f.id}')" title="Xóa file" class="p-1.5 rounded-lg hover:bg-rose-100 text-rose-600 text-xs"><i class="fa-solid fa-trash"></i></button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function previewUploadedFile(id) {
+            const f = appState.uploadedFiles.find(x => x.id === id);
+            if (!f) return;
+            document.getElementById('previewModalTitle').textContent = `Nội dung trích xuất: ${f.name}`;
+            document.getElementById('previewModalBody').innerHTML = `<pre class="whitespace-pre-wrap font-sans text-xs text-slate-800 bg-white p-4 rounded-xl border border-slate-200 leading-relaxed">${escapeHtml(f.text)}</pre>`;
+            openModal('previewModal');
+        }
+
+        function removeUploadedFile(id) {
+            appState.uploadedFiles = appState.uploadedFiles.filter(x => x.id !== id);
+            renderUploadedFiles();
+        }
+
+        // ==================== 2. TEMPLATE SELECTION ====================
+        function handleTemplateChange() {
+            const val = document.getElementById('templateSelect').value;
+            const box = document.getElementById('customTemplateBox');
+            if (val === 'custom_docx') {
+                box.classList.remove('hidden');
+            } else {
+                box.classList.add('hidden');
+            }
+        }
+
+        async function handleCustomTemplateUpload(file) {
+            if (!file) return;
+            try {
+                const arrayBuffer = await file.arrayBuffer();
+                const res = await mammoth.extractRawText({ arrayBuffer });
+                appState.customTemplateHtml = res.value.trim();
+                appState.customTemplateName = file.name;
+                document.getElementById('customTemplateStatus').innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600 mr-1"></i>Đã nạp mẫu: <strong>${escapeHtml(file.name)}</strong> (${appState.customTemplateHtml.length} ký tự)`;
+                showToast(`Đã nạp mẫu biên bản riêng: ${file.name}`, 'success');
+            } catch (err) {
+                showToast('Lỗi đọc file mẫu .docx: ' + err.message, 'error');
+            }
+        }
+
+        // ==================== 3. GEMINI API & AUTO MODEL FALLBACK ====================
+        function toggleKeyVisibility() {
+            const inp = document.getElementById('inputGeminiKey');
+            const icon = document.getElementById('eyeIcon');
+            if (inp.type === 'password') {
+                inp.type = 'text';
+                icon.className = 'fa-solid fa-eye-slash';
+            } else {
+                inp.type = 'password';
+                icon.className = 'fa-solid fa-eye';
+            }
+        }
+
+        function saveGeminiKey() {
+            const key = document.getElementById('inputGeminiKey').value.trim();
+            localStorage.setItem(STORAGE_KEYS.GEMINI_KEY, key);
+            updateGeminiBadge();
+            showToast(key ? 'Đã lưu Gemini API Key!' : 'Đã xóa Gemini API Key.', key ? 'success' : 'info');
+        }
+
+        function updateGeminiBadge() {
+            const key = localStorage.getItem(STORAGE_KEYS.GEMINI_KEY);
+            const badge = document.getElementById('badgeGeminiStatus');
+            if (key && key.length > 10) {
+                badge.className = 'hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border bg-emerald-50 border-emerald-200 text-emerald-700 transition-colors';
+                badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span>Gemini Sẵn sàng</span>`;
+            } else {
+                badge.className = 'hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border bg-rose-50 border-rose-200 text-rose-700 transition-colors';
+                badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500"></span><span>Chưa có API Key</span>`;
+            }
+        }
+
+        /**
+         * Core resilient Gemini API caller with Auto Model Fallback + Dynamic Discovery
+         */
+        async function callGeminiWithFallback(prompt, onProgress) {
+            const apiKey = (localStorage.getItem(STORAGE_KEYS.GEMINI_KEY) || '').trim();
+            if (!apiKey) {
+                throw new Error('Vui lòng nhập Gemini API Key trong mục "Cài đặt API & Firebase" trước khi sử dụng.');
+            }
+
+            const triedModels = new Set();
+            const log = (msg, status = 'info') => {
+                if (typeof onProgress === 'function') onProgress(msg, status);
+            };
+
+            // Helper to call a single model
+            async function tryModel(modelName) {
+                triedModels.add(modelName);
+                log(`Đang thử model: ${modelName}...`, 'trying');
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
+                try {
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            contents: [{ parts: [{ text: prompt }] }],
+                            generationConfig: {
+                                temperature: 0.4,
+                                maxOutputTokens: 8192
+                            }
+                        })
+                    });
+
+                    const data = await response.json().catch(() => ({}));
+
+                    if (!response.ok) {
+                        const errMsg = data?.error?.message || `HTTP ${response.status}`;
+                        log(`✖ ${modelName} lỗi (${response.status}): ${errMsg.slice(0, 90)}`, 'error');
+                        return null;
+                    }
+
+                    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (!text || !text.trim()) {
+                        log(`✖ ${modelName} trả về nội dung rỗng.`, 'error');
+                        return null;
+                    }
+
+                    log(`✔ Thành công với model: ${modelName}!`, 'success');
+                    return { text: text.trim(), model: modelName };
+                } catch (netErr) {
+                    log(`✖ ${modelName} lỗi mạng: ${netErr.message}`, 'error');
+                    return null;
+                }
+            }
+
+            // Phase 1: Try priority list
+            for (const model of PRIORITY_MODELS) {
+                const res = await tryModel(model);
+                if (res) return res;
+            }
+
+            // Phase 2: Dynamic Discovery via GET /v1beta/models
+            log('Tất cả model ưu tiên đều lỗi. Đang dò động danh sách model khả dụng từ Google...', 'warning');
+            try {
+                const listUrl = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`;
+                const listRes = await fetch(listUrl);
+                if (!listRes.ok) {
+                    throw new Error(`Không thể lấy danh sách model (HTTP ${listRes.status})`);
+                }
+                const listData = await listRes.json();
+                const discoveredModels = (listData.models || [])
+                    .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+                    .map(m => m.name.replace(/^models\//, ''))
+                    .filter(name => !triedModels.has(name) && name.includes('gemini'));
+
+                if (discoveredModels.length === 0) {
+                    throw new Error('Không tìm thấy model Gemini nào khả dụng thêm.');
+                }
+
+                log(`Tìm thấy ${discoveredModels.length} model bổ sung: ${discoveredModels.slice(0, 5).join(', ')}...`, 'info');
+                for (const model of discoveredModels) {
+                    const res = await tryModel(model);
+                    if (res) return res;
+                }
+            } catch (discErr) {
+                log(`✖ Lỗi dò động model: ${discErr.message}`, 'error');
+            }
+
+            throw new Error('Tất cả các model Gemini đều thất bại. Vui lòng kiểm tra lại API Key hoặc hạn mức tài khoản Google AI Studio.');
+        }
+
+        async function testGeminiConnection() {
+            saveGeminiKey();
+            const out = document.getElementById('testGeminiOutput');
+            const btn = document.getElementById('btnTestGemini');
+            out.classList.remove('hidden');
+            out.innerHTML = '';
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Đang dò...';
+
+            try {
+                const res = await callGeminiWithFallback('Trả lời đúng 1 câu ngắn: Kết nối thành công.', (msg, status) => {
+                    const color = status === 'success' ? 'text-emerald-400' : status === 'error' ? 'text-rose-400' : status === 'warning' ? 'text-amber-400' : 'text-slate-300';
+                    out.innerHTML += `<div class="${color}">${escapeHtml(msg)}</div>`;
+                    out.scrollTop = out.scrollHeight;
+                });
+                showToast(`Kết nối thành công bằng model ${res.model}!`, 'success');
+            } catch (err) {
+                out.innerHTML += `<div class="text-rose-400 font-bold mt-1">Thất bại: ${escapeHtml(err.message)}</div>`;
+                showToast(err.message, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-stethoscope"></i> Kiểm tra & Dò Model';
+            }
+        }
+
+        // ==================== 4. GENERATE & REFINE MINUTES ====================
+        function appendProgressLog(msg, status = 'info') {
+            const panel = document.getElementById('aiProgressPanel');
+            const logEl = document.getElementById('aiProgressLog');
+            panel.classList.remove('hidden');
+            const color = status === 'success' ? 'text-emerald-400 font-semibold' : status === 'error' ? 'text-rose-400' : status === 'warning' ? 'text-amber-300' : 'text-slate-300';
+            logEl.innerHTML += `<div class="${color}">[${new Date().toLocaleTimeString('vi-VN')}] ${escapeHtml(msg)}</div>`;
+            logEl.scrollTop = logEl.scrollHeight;
+        }
+
+        function cleanHtmlFromMarkdown(rawText) {
+            let clean = rawText.trim();
+            clean = clean.replace(/^```html\s*/i, '').replace(/^```\s*/i, '').replace(/\s*```$/i, '');
+            return clean.trim();
+        }
+
+        async function generateMinutesWithAI() {
+            const btn = document.getElementById('btnGenerateAI');
+            const spinner = document.getElementById('aiProgressSpinner');
+            document.getElementById('aiProgressLog').innerHTML = '';
+
+            // Gather input texts
+            let combinedDocs = '';
+            appState.uploadedFiles.forEach((f, idx) => {
+                combinedDocs += `\n--- VĂN BẢN ${idx + 1}: ${f.name} ---\n${f.text}\n`;
+            });
+            const directText = document.getElementById('directTextInput').value.trim();
+            if (directText) {
+                combinedDocs += `\n--- NỘI DUNG DÁN TRỰC TIẾP ---\n${directText}\n`;
+            }
+
+            if (!combinedDocs.trim()) {
+                showToast('Vui lòng nạp ít nhất 1 file văn bản hoặc dán nội dung chỉ đạo trước khi sinh!', 'warning');
+                return;
+            }
+
+            // Gather admin info
+            const info = {
+                donVi: document.getElementById('infoDonViChuQuan').value.trim(),
+                truong: document.getElementById('infoTenTruong').value.trim(),
+                toCM: document.getElementById('infoToChuyenMon').value.trim(),
+                thoiGian: document.getElementById('infoThoiGian').value.trim(),
+                diaDiem: document.getElementById('infoDiaDiem').value.trim(),
+                thanhPhan: document.getElementById('infoThanhPhan').value.trim(),
+                chuTri: document.getElementById('infoChuTri').value.trim(),
+                thuKy: document.getElementById('infoThuKy').value.trim()
+            };
+
+            const templateSelect = document.getElementById('templateSelect');
+            const templateLabel = templateSelect.options[templateSelect.selectedIndex].text;
+            const extraReq = document.getElementById('extraPromptInput').value.trim();
+
+            let templateInstruction = `Loại mẫu biên bản: ${templateLabel}.`;
+            if (templateSelect.value === 'custom_docx' && appState.customTemplateHtml) {
+                templateInstruction = `BẮT BUỘC tuân thủ cấu trúc, các đề mục của MẪU RIÊNG ĐƠN VỊ sau đây:\n${appState.customTemplateHtml.slice(0, 6000)}`;
+            }
+
+            const prompt = `Bạn là chuyên gia hành chính giáo dục Việt Nam, hỗ trợ Tổ trưởng chuyên môn soạn thảo biên bản họp chuẩn Nghị định 30/2020/NĐ-CP.
+
+THÔNG TIN HÀNH CHÍNH:
+- Đơn vị chủ quản: ${info.donVi}
+- Tên trường: ${info.truong}
+- Tổ chuyên môn: ${info.toCM}
+- Thời gian: ${info.thoiGian}
+- Địa điểm: ${info.diaDiem}
+- Thành phần tham dự: ${info.thanhPhan}
+- Chủ trì (Tổ trưởng): ${info.chuTri}
+- Thư ký: ${info.thuKy}
+
+${templateInstruction}
+
+YÊU CẦU BỔ SUNG CỦA TỔ TRƯỞNG:
+${extraReq || 'Soạn thảo đầy đủ, chi tiết, sát thực tế giảng dạy và nội dung văn bản yêu cầu.'}
+
+NỘI DUNG VĂN BẢN YÊU CẦU / CÔNG VĂN CẦN TRIỂN KHAI:
+${combinedDocs.slice(0, 25000)}
+
+QUY ĐỊNH BẮT BUỘC VỀ ĐỊNH DẠNG HTML ĐẦU RA:
+1. Chỉ trả về mã HTML sạch bên trong thân trang giấy A4 (KHÔNG bao gồm <html>, <head>, <body>, KHÔNG dùng markdown \`\`\`html).
+2. Mở đầu bằng bảng Quốc hiệu - Tiêu ngữ 2 cột KHÔNG VIỀN dùng class="no-border" (style="width:100%; margin-bottom:12pt;"): cột trái (45%) ghi Đơn vị chủ quản, Tên trường (in đậm), Tổ chuyên môn (in đậm); cột phải (55%) ghi CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM / Độc lập - Tự do - Hạnh phúc (in đậm).
+3. Tên biên bản IN HOA, căn giữa, in đậm, cỡ chữ 14pt, tiếp theo là trích yếu nội dung in nghiêng căn giữa.
+4. Nội dung biên bản mạch lạc, chuẩn văn phong hành chính sư phạm, có các phần I, II, III... rõ ràng, có ý kiến thảo luận cụ thể gắn liền với văn bản đầu vào, có kết luận/nghị quyết và biểu quyết.
+5. Nếu có bảng phân công nhiệm vụ, dùng <table class="data-table"> với các cột rõ ràng.
+6. Cuối biên bản BẮT BUỘC có bảng chữ ký 2 cột KHÔNG VIỀN dùng class="no-border signature-block" (style="width:100%; margin-top:20pt;"): cột trái THƯ KÝ (tên: ${info.thuKy}), cột phải CHỦ TRÌ / TỔ TRƯỞNG (tên: ${info.chuTri}).`;
+
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Đang sinh biên bản...';
+            spinner.classList.add('fa-spin');
+
+            try {
+                const result = await callGeminiWithFallback(prompt, appendProgressLog);
+                const cleanHtml = cleanHtmlFromMarkdown(result.text);
+                document.getElementById('editorPaper').innerHTML = cleanHtml;
+                appState.lastUsedModel = result.model;
+
+                // Auto update doc title
+                document.getElementById('docTitleInput').value = `${templateLabel.replace('⭐ ', '')} - ${info.toCM}`;
+                const badge = document.getElementById('lastModelBadge');
+                badge.textContent = `Model: ${result.model}`;
+                badge.classList.remove('hidden');
+
+                showToast(`Đã sinh biên bản thành công bằng ${result.model}!`, 'success');
+            } catch (err) {
+                showToast(err.message, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-sparkles"></i> Tự động Sinh Biên bản bằng AI';
+                spinner.classList.remove('fa-spin');
+            }
+        }
+
+        function setRefinePrompt(text) {
+            document.getElementById('refinePromptInput').value = text;
+            document.getElementById('refinePromptInput').focus();
+        }
+
+        async function refineMinutesWithAI() {
+            const req = document.getElementById('refinePromptInput').value.trim();
+            if (!req) {
+                showToast('Vui lòng nhập yêu cầu chỉnh sửa hoặc bổ sung cho AI!', 'warning');
+                return;
+            }
+
+            const mode = document.querySelector('input[name="aiRefineMode"]:checked').value;
+            const currentHtml = document.getElementById('editorPaper').innerHTML;
+            const btn = document.getElementById('btnRefineAI');
+            const spinner = document.getElementById('aiProgressSpinner');
+            document.getElementById('aiProgressLog').innerHTML = '';
+
+            let prompt = '';
+            if (mode === 'update_all') {
+                prompt = `Bạn là chuyên gia soạn thảo văn bản hành chính giáo dục. Dưới đây là mã HTML của biên bản hiện tại:\n\n${currentHtml}\n\nYÊU CẦU CHỈNH SỬA / BỔ SUNG CỦA NGƯỜI DÙNG:\n${req}\n\nHãy cập nhật lại toàn bộ biên bản theo đúng yêu cầu trên. Giữ nguyên chuẩn thể thức Nghị định 30/2020/NĐ-CP (bảng Quốc hiệu class="no-border", bảng chữ ký class="no-border signature-block", bảng dữ liệu class="data-table"). Chỉ trả về mã HTML sạch, không giải thích, không bọc markdown.`;
+            } else {
+                prompt = `Bạn là chuyên gia soạn thảo văn bản hành chính giáo dục. Dưới đây là nội dung biên bản hiện tại để bạn nắm ngữ cảnh:\n\n${currentHtml.slice(0, 12000)}\n\nYÊU CẦU SINH THÊM NỘI DUNG MỚI:\n${req}\n\nCHÚ Ý: Chỉ trả về ĐOẠN MÃ HTML MỚI CẦN CHÈN THÊM (không lặp lại Quốc hiệu, không lặp lại phần chữ ký). Nếu có bảng thì dùng <table class="data-table">. Chỉ trả về HTML sạch, không giải thích, không bọc markdown.`;
+            }
+
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Đang xử lý...';
+            spinner.classList.add('fa-spin');
+
+            try {
+                const result = await callGeminiWithFallback(prompt, appendProgressLog);
+                const newHtml = cleanHtmlFromMarkdown(result.text);
+                const paper = document.getElementById('editorPaper');
+
+                if (mode === 'update_all') {
+                    paper.innerHTML = newHtml;
+                } else {
+                    // Insert right before signature block if exists, otherwise append at end
+                    const sigBlock = paper.querySelector('.signature-block') || paper.querySelector('table:last-of-type');
+                    const wrapper = document.createElement('div');
+                    wrapper.innerHTML = newHtml;
+                    if (sigBlock && sigBlock.parentNode === paper) {
+                        paper.insertBefore(wrapper, sigBlock);
+                    } else {
+                        paper.appendChild(wrapper);
+                    }
+                }
+
+                appState.lastUsedModel = result.model;
+                const badge = document.getElementById('lastModelBadge');
+                badge.textContent = `Model: ${result.model}`;
+                badge.classList.remove('hidden');
+
+                document.getElementById('refinePromptInput').value = '';
+                showToast('AI đã cập nhật biên bản thành công!', 'success');
+            } catch (err) {
+                showToast(err.message, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Thực hiện';
+                spinner.classList.remove('fa-spin');
+            }
+        }
+
+        // ==================== EDITOR TOOLBAR & WORD EXPORT ====================
+        function execCmd(command, value = null) {
+            document.getElementById('editorPaper').focus();
+            document.execCommand(command, false, value);
+        }
+
+        function changeEditorFontSize(delta) {
+            appState.editorFontSizePt = Math.max(10, Math.min(18, appState.editorFontSizePt + delta));
+            document.getElementById('editorPaper').style.fontSize = appState.editorFontSizePt + 'pt';
+        }
+
+        function insertAssignmentTable() {
+            const tableHtml = `
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 8%;">STT</th>
+                            <th style="width: 37%;">Nội dung công việc</th>
+                            <th style="width: 22%;">Người thực hiện</th>
+                            <th style="width: 18%;">Thời hạn</th>
+                            <th style="width: 15%;">Ghi chú</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td style="text-align:center;">1</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+                        <tr><td style="text-align:center;">2</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td></tr>
+                    </tbody>
+                </table><p>&nbsp;</p>`;
+            execCmd('insertHTML', tableHtml);
+        }
+
+        function exportToWord(customHtml = null, customTitle = null) {
+            const content = customHtml || document.getElementById('editorPaper').innerHTML;
+            const title = (customTitle || document.getElementById('docTitleInput').value || 'Bien_ban_chuyen_mon').trim();
+            const safeFilename = title.replace(/[^a-zA-Z0-9\u00C0-\u1EF9\s_-]/g, '').replace(/\s+/g, '_') + '.doc';
+
+            const wordDoc = `
+                <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+                <head>
+                    <meta charset='utf-8'>
+                    <title>${escapeHtml(title)}</title>
+                    <style>
+                        @page Section1 {
+                            size: 21.0cm 29.7cm;
+                            margin: 2.0cm 1.5cm 2.0cm 3.0cm;
+                            mso-header-margin: 1.0cm;
+                            mso-footer-margin: 1.0cm;
+                            mso-paper-source: 0;
+                        }
+                        div.Section1 { page: Section1; }
+                        body {
+                            font-family: "Times New Roman", Times, serif;
+                            font-size: 13pt;
+                            line-height: 1.4;
+                            color: #000000;
+                        }
+                        p { margin-top: 0pt; margin-bottom: 6pt; text-align: justify; }
+                        table.no-border, table.no-border td, table.no-border th {
+                            border: none;
+                            border-collapse: collapse;
+                        }
+                        table.data-table {
+                            width: 100%;
+                            border-collapse: collapse;
+                            margin: 8pt 0;
+                        }
+                        table.data-table td, table.data-table th {
+                            border: 1pt solid windowtext;
+                            padding: 4pt 5pt;
+                            vertical-align: top;
+                        }
+                        table.data-table th {
+                            font-weight: bold;
+                            text-align: center;
+                            background-color: #f2f2f2;
+                        }
+                    </style>
+                </head>
+                <body>
+                    <div class="Section1">${content}</div>
+                </body>
+                </html>
+            `;
+
+            const blob = new Blob(['\ufeff', wordDoc], { type: 'application/msword;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = safeFilename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast(`Đã tải xuống: ${safeFilename}`, 'success');
+        }
+
+        // ==================== 5. FIREBASE & ARCHIVE MANAGEMENT ====================
+        function parseSmartFirebaseConfig(rawText) {
+            let text = rawText.trim();
+            // Extract object inside { ... } if user pasted "const firebaseConfig = { ... };"
+            const match = text.match(/\{[\s\S]*\}/);
+            if (!match) throw new Error('Không tìm thấy đối tượng cấu hình { ... } hợp lệ.');
+            let objStr = match[0];
+
+            // Try standard JSON.parse first
+            try {
+                return JSON.parse(objStr);
+            } catch (e) {
+                // Convert JS object literal (unquoted keys, single quotes, trailing commas) to JSON
+                objStr = objStr
+                    .replace(/\/\/.*$/gm, '')
+                    .replace(/\/\*[\s\S]*?\*\//g, '')
+                    .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
+                    .replace(/'/g, '"')
+                    .replace(/,\s*([}\]])/g, '$1');
+                return JSON.parse(objStr);
+            }
+        }
+
+        async function initFirebaseFromString(rawConfigStr, collectionName, silent = false) {
+            try {
+                const config = parseSmartFirebaseConfig(rawConfigStr);
+                if (!config.apiKey || !config.projectId) {
+                    throw new Error('Cấu hình thiếu apiKey hoặc projectId.');
+                }
+
+                // Clean up existing app if any
+                if (firebase.apps.length > 0) {
+                    await Promise.all(firebase.apps.map(a => a.delete()));
+                }
+
+                const app = firebase.initializeApp(config);
+                const db = firebase.firestore(app);
+
+                // Quick connectivity test
+                await db.collection(collectionName).limit(1).get();
+
+                appState.firebase = { connected: true, app, db, collectionName };
+                updateFirebaseBadge(true);
+                await loadArchiveData();
+                if (!silent) showToast(`Kết nối Firebase Firestore thành công (${config.projectId})!`, 'success');
+                return { ok: true, projectId: config.projectId };
+            } catch (err) {
+                console.error('Firebase init error:', err);
+                appState.firebase.connected = false;
+                updateFirebaseBadge(false);
+                if (!silent) showToast('Lỗi kết nối Firebase: ' + err.message, 'error');
+                return { ok: false, error: err.message };
+            }
+        }
+
+        async function saveAndConnectFirebase() {
+            const raw = document.getElementById('inputFirebaseConfig').value.trim();
+            const col = document.getElementById('inputFirebaseCollection').value.trim() || 'bien_ban_chuyen_mon';
+            const statusBox = document.getElementById('firebaseTestStatus');
+
+            if (!raw) {
+                showToast('Vui lòng dán cấu hình firebaseConfig!', 'warning');
+                return;
+            }
+
+            statusBox.className = 'text-xs p-3 rounded-xl bg-slate-100 text-slate-700';
+            statusBox.textContent = 'Đang kiểm tra kết nối tới Firestore...';
+            statusBox.classList.remove('hidden');
+
+            const res = await initFirebaseFromString(raw, col, false);
+            if (res.ok) {
+                localStorage.setItem(STORAGE_KEYS.FIREBASE_CFG, raw);
+                localStorage.setItem(STORAGE_KEYS.FIREBASE_COL, col);
+                statusBox.className = 'text-xs p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-medium';
+                statusBox.innerHTML = `<i class="fa-solid fa-circle-check mr-1"></i> Đã kết nối thành công tới dự án <strong>${escapeHtml(res.projectId)}</strong> (Collection: <code>${escapeHtml(col)}</code>).`;
+            } else {
+                statusBox.className = 'text-xs p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800';
+                statusBox.innerHTML = `<i class="fa-solid fa-circle-exclamation mr-1"></i> Kết nối thất bại: ${escapeHtml(res.error)}`;
+            }
+        }
+
+        async function disconnectFirebase() {
+            localStorage.removeItem(STORAGE_KEYS.FIREBASE_CFG);
+            if (firebase.apps.length > 0) {
+                await Promise.all(firebase.apps.map(a => a.delete()));
+            }
+            appState.firebase.connected = false;
+            appState.firebase.db = null;
+            document.getElementById('inputFirebaseConfig').value = '';
+            document.getElementById('firebaseTestStatus').classList.add('hidden');
+            updateFirebaseBadge(false);
+            await loadArchiveData();
+            showToast('Đã ngắt kết nối Firebase. Chuyển sang chế độ Lưu cục bộ.', 'info');
+        }
+
+        function updateFirebaseBadge(isConnected) {
+            const badge = document.getElementById('badgeFirebaseStatus');
+            const banner = document.getElementById('storageInfoBanner');
+            const bTitle = document.getElementById('storageBannerTitle');
+            const bDesc = document.getElementById('storageBannerDesc');
+
+            if (isConnected) {
+                badge.className = 'hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border bg-emerald-50 border-emerald-200 text-emerald-700 transition-colors';
+                badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span>Firebase Firestore</span>`;
+                banner.className = 'rounded-2xl p-4 border flex flex-wrap items-center justify-between gap-3 bg-emerald-50 border-emerald-200 text-emerald-900';
+                bTitle.textContent = `Đã kết nối Firebase Firestore (Collection: ${appState.firebase.collectionName})`;
+                bDesc.textContent = 'Mọi biên bản sinh từ AI và tải lên từ Word đều được đồng bộ trực tiếp lên đám mây.';
+            } else {
+                badge.className = 'hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border bg-amber-50 border-amber-200 text-amber-700 transition-colors';
+                badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span><span>Lưu Cục bộ</span>`;
+                banner.className = 'rounded-2xl p-4 border flex flex-wrap items-center justify-between gap-3 bg-amber-50 border-amber-200 text-amber-900';
+                bTitle.textContent = 'Đang sử dụng chế độ Lưu trữ Cục bộ (LocalStorage)';
+                bDesc.textContent = 'Dữ liệu hiện lưu trên trình duyệt này. Kết nối Firebase Firestore để đồng bộ đám mây an toàn.';
+            }
+        }
+
+        // Load Archive (Firestore or LocalStorage)
+        async function loadArchiveData() {
+            try {
+                if (appState.firebase.connected && appState.firebase.db) {
+                    const snap = await appState.firebase.db.collection(appState.firebase.collectionName).get();
+                    appState.archiveItems = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                } else {
+                    const raw = localStorage.getItem(STORAGE_KEYS.LOCAL_ARCHIVE);
+                    appState.archiveItems = raw ? JSON.parse(raw) : [];
+                }
+                // Sort newest first in memory
+                appState.archiveItems.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+                renderArchiveList();
+            } catch (err) {
+                console.error(err);
+                showToast('Lỗi tải kho lưu trữ: ' + err.message, 'error');
+            }
+        }
+
+        async function saveArchiveRecord(record) {
+            try {
+                if (appState.firebase.connected && appState.firebase.db) {
+                    await appState.firebase.db.collection(appState.firebase.collectionName).add(record);
+                } else {
+                    const raw = localStorage.getItem(STORAGE_KEYS.LOCAL_ARCHIVE);
+                    const list = raw ? JSON.parse(raw) : [];
+                    list.unshift({ id: 'loc_' + Date.now(), ...record });
+                    localStorage.setItem(STORAGE_KEYS.LOCAL_ARCHIVE, JSON.stringify(list));
+                }
+                await loadArchiveData();
+                return true;
+            } catch (err) {
+                showToast('Lỗi lưu dữ liệu: ' + err.message, 'error');
+                return false;
+            }
+        }
+
+        async function deleteArchiveRecord(id) {
+            showConfirm('Xóa biên bản khỏi kho lưu trữ', 'Biên bản này sẽ bị xóa vĩnh viễn và không thể khôi phục. Bạn có chắc chắn?', async () => {
+                try {
+                    if (appState.firebase.connected && appState.firebase.db) {
+                        await appState.firebase.db.collection(appState.firebase.collectionName).doc(id).delete();
+                    } else {
+                        const list = appState.archiveItems.filter(x => x.id !== id);
+                        localStorage.setItem(STORAGE_KEYS.LOCAL_ARCHIVE, JSON.stringify(list));
+                    }
+                    await loadArchiveData();
+                    showToast('Đã xóa biên bản!', 'info');
+                } catch (err) {
+                    showToast('Lỗi khi xóa: ' + err.message, 'error');
+                }
+            });
+        }
+
+        // Save Type 1: Generated from Gemini AI
+        async function saveCurrentToArchive() {
+            const title = document.getElementById('docTitleInput').value.trim() || 'Biên bản họp Tổ chuyên môn';
+            const htmlContent = document.getElementById('editorPaper').innerHTML;
+            const templateSelect = document.getElementById('templateSelect');
+            const templateName = templateSelect.options[templateSelect.selectedIndex].text.replace('⭐ ', '');
+
+            const record = {
+                title,
+                htmlContent,
+                source: 'gemini_ai',
+                model: appState.lastUsedModel || 'Soạn thảo thủ công / AI',
+                templateName,
+                meetingDate: document.getElementById('infoThoiGian').value.trim(),
+                note: document.getElementById('infoToChuyenMon').value.trim(),
+                createdAt: Date.now()
+            };
+
+            const ok = await saveArchiveRecord(record);
+            if (ok) {
+                showToast('Đã lưu biên bản (Loại: Sinh từ Gemini AI) vào Kho lưu trữ!', 'success');
+            }
+        }
+
+        // Save Type 2: Uploaded from Word (.docx)
+        function openUploadWordModal() {
+            appState.pendingWordHtml = '';
+            document.getElementById('archiveWordFileInput').value = '';
+            document.getElementById('archiveWordFileName').textContent = 'Nhấn để chọn file Biên bản (.docx) từ máy tính';
+            document.getElementById('uploadWordTitle').value = '';
+            document.getElementById('uploadWordNote').value = '';
+            document.getElementById('btnSaveUploadedWord').disabled = true;
+            openModal('uploadWordModal');
+        }
+
+        async function handleArchiveWordFileSelect(file) {
+            if (!file) return;
+            try {
+                const arrayBuffer = await file.arrayBuffer();
+                const res = await mammoth.convertToHtml({ arrayBuffer });
+                appState.pendingWordHtml = res.value;
+                document.getElementById('archiveWordFileName').innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600 mr-1"></i>Đã chọn: <strong>${escapeHtml(file.name)}</strong>`;
+                if (!document.getElementById('uploadWordTitle').value.trim()) {
+                    document.getElementById('uploadWordTitle').value = file.name.replace(/\.docx$/i, '');
+                }
+                document.getElementById('btnSaveUploadedWord').disabled = false;
+            } catch (err) {
+                showToast('Lỗi chuyển đổi file Word: ' + err.message, 'error');
+            }
+        }
+
+        async function saveUploadedWordToArchive() {
+            const title = document.getElementById('uploadWordTitle').value.trim();
+            if (!title || !appState.pendingWordHtml) {
+                showToast('Vui lòng chọn file .docx và nhập tiêu đề!', 'warning');
+                return;
+            }
+            const record = {
+                title,
+                htmlContent: appState.pendingWordHtml,
+                source: 'word_upload',
+                model: 'File Word (.docx)',
+                templateName: 'Tải lên từ máy tính',
+                meetingDate: document.getElementById('uploadWordDate').value || new Date().toISOString().split('T')[0],
+                note: document.getElementById('uploadWordNote').value.trim(),
+                createdAt: Date.now()
+            };
+
+            const ok = await saveArchiveRecord(record);
+            if (ok) {
+                closeModal('uploadWordModal');
+                showToast('Đã lưu biên bản từ file Word vào Kho lưu trữ!', 'success');
+            }
+        }
+
+        // Filter & Render Archive
+        function setArchiveFilter(filter) {
+            appState.archiveFilter = filter;
+            const btns = { all: 'filterBtnAll', gemini_ai: 'filterBtnAI', word_upload: 'filterBtnWord' };
+            Object.entries(btns).forEach(([k, id]) => {
+                const el = document.getElementById(id);
+                if (k === filter) {
+                    el.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition';
+                } else {
+                    el.className = 'px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition';
+                }
+            });
+            renderArchiveList();
+        }
+
+        function renderArchiveList() {
+            const items = appState.archiveItems;
+            const countAI = items.filter(x => x.source === 'gemini_ai').length;
+            const countWord = items.filter(x => x.source === 'word_upload').length;
+
+            document.getElementById('statTotal').textContent = items.length;
+            document.getElementById('statAI').textContent = countAI;
+            document.getElementById('statWord').textContent = countWord;
+            document.getElementById('archiveCountBadge').textContent = items.length;
+
+            const q = (document.getElementById('archiveSearchInput').value || '').toLowerCase().trim();
+            const filtered = items.filter(item => {
+                if (appState.archiveFilter !== 'all' && item.source !== appState.archiveFilter) return false;
+                if (!q) return true;
+                const hay = `${item.title || ''} ${item.note || ''} ${item.meetingDate || ''} ${item.htmlContent || ''}`.toLowerCase();
+                return hay.includes(q);
+            });
+
+            const grid = document.getElementById('archiveGrid');
+            const empty = document.getElementById('archiveEmptyState');
+
+            if (filtered.length === 0) {
+                grid.innerHTML = '';
+                empty.classList.remove('hidden');
+                return;
+            }
+            empty.classList.add('hidden');
+
+            grid.innerHTML = filtered.map(item => {
+                const isAI = item.source === 'gemini_ai';
+                const badgeClass = isAI ? 'bg-indigo-100 text-indigo-700 border-indigo-200' : 'bg-emerald-100 text-emerald-700 border-emerald-200';
+                const badgeIcon = isAI ? 'fa-wand-magic-sparkles' : 'fa-file-word';
+                const badgeText = isAI ? 'Sinh từ Gemini AI' : 'Tải lên từ file Word';
+                const dateStr = item.createdAt ? new Date(item.createdAt).toLocaleString('vi-VN') : '';
+
+                return `
+                    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm hover:shadow-md transition flex flex-col justify-between gap-3">
+                        <div class="space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${badgeClass}">
+                                    <i class="fa-solid ${badgeIcon}"></i> ${badgeText}
+                                </span>
+                                <span class="text-[10px] text-slate-400">${dateStr}</span>
+                            </div>
+                            <h4 class="font-bold text-slate-900 text-sm line-clamp-2" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</h4>
+                            <div class="text-[11px] text-slate-500 space-y-0.5">
+                                ${item.meetingDate ? `<p><i class="fa-regular fa-calendar mr-1.5 w-3"></i>${escapeHtml(item.meetingDate)}</p>` : ''}
+                                ${item.note ? `<p><i class="fa-regular fa-bookmark mr-1.5 w-3"></i>${escapeHtml(item.note)}</p>` : ''}
+                                ${isAI && item.model ? `<p><i class="fa-solid fa-microchip mr-1.5 w-3"></i>${escapeHtml(item.model)}</p>` : ''}
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-1.5 pt-3 border-t border-slate-100">
+                            <button onclick="previewArchiveItem('${item.id}')" class="flex-1 py-1.5 px-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold transition flex items-center justify-center gap-1">
+                                <i class="fa-solid fa-eye"></i> Xem
+                            </button>
+                            <button onclick="openArchiveInEditor('${item.id}')" class="flex-1 py-1.5 px-2 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-semibold transition flex items-center justify-center gap-1">
+                                <i class="fa-solid fa-pen-to-square"></i> Sửa / AI
+                            </button>
+                            <button onclick="downloadArchiveWord('${item.id}')" title="Tải về Word" class="py-1.5 px-2.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-[11px] font-semibold transition">
+                                <i class="fa-solid fa-download"></i>
+                            </button>
+                            <button onclick="deleteArchiveRecord('${item.id}')" title="Xóa" class="py-1.5 px-2.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-semibold transition">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function previewArchiveItem(id) {
+            const item = appState.archiveItems.find(x => x.id === id);
+            if (!item) return;
+            document.getElementById('previewModalTitle').textContent = item.title;
+            document.getElementById('previewModalBody').innerHTML = `<div class="a4-paper" style="min-height:auto; box-shadow:none;">${item.htmlContent}</div>`;
+            openModal('previewModal');
+        }
+
+        function openArchiveInEditor(id) {
+            const item = appState.archiveItems.find(x => x.id === id);
+            if (!item) return;
+            document.getElementById('docTitleInput').value = item.title;
+            document.getElementById('editorPaper').innerHTML = item.htmlContent;
+            switchTab('workspace');
+            showToast('Đã mở biên bản sang Trình soạn thảo để chỉnh sửa hoặc nhờ AI bổ sung!', 'success');
+        }
+
+        function downloadArchiveWord(id) {
+            const item = appState.archiveItems.find(x => x.id === id);
+            if (!item) return;
+            exportToWord(item.htmlContent, item.title);
+        }
+
+        // Utility
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+    </script>
+</body>
+</html>
