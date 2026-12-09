@@ -217,7 +217,7 @@
                             <input type="file" id="fileInputTCM" multiple accept=".docx,.pdf,.txt" class="hidden" onchange="handleFilesUpload(this.files, 'tcm')">
                             <i class="fa-solid fa-cloud-arrow-up text-2xl text-indigo-500 mb-1.5"></i>
                             <p class="text-xs font-medium text-slate-700">Kéo thả hoặc nhấn để chọn nhiều file</p>
-                            <p class="text-[11px] text-slate-400 mt-0.5">Hỗ trợ Word (.docx), PDF (.pdf), Văn bản (.txt)</p>
+                            <p class="text-[11px] text-slate-400 mt-0.5">Hỗ trợ Word (.docx), PDF thường & PDF scan (.pdf), Văn bản (.txt)</p>
                         </div>
 
                         <div id="uploadedFilesListTCM" class="space-y-2 hidden"></div>
@@ -236,7 +236,7 @@
                             <i class="fa-solid fa-list-check text-indigo-600"></i>
                             2. Thông tin cuộc họp TCM
                         </h2>
-                        <button onclick="saveDefaultOrgConfig('tcm')" title="Lưu thông tin đơn vị/Tổ để dùng cho lần sau" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-semibold transition flex items-center gap-1 border border-indigo-200">
+                        <button onclick="saveDefaultOrgConfig()" title="Lưu thông tin đơn vị/Tổ để dùng cho lần sau" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-semibold transition flex items-center gap-1 border border-indigo-200">
                             <i class="fa-solid fa-floppy-disk"></i> Lưu cấu hình Tổ mặc định
                         </button>
                     </div>
@@ -338,7 +338,7 @@
                             <input type="file" id="fileInputOtherDocs" multiple accept=".docx,.pdf,.txt" class="hidden" onchange="handleFilesUpload(this.files, 'other_docs')">
                             <i class="fa-solid fa-folder-plus text-xl text-teal-600 mb-1"></i>
                             <p class="text-xs font-medium text-slate-700">Tải nhiều file căn cứ (.pdf, .docx, .txt)</p>
-                            <p class="text-[11px] text-slate-400">VD: Nghị định 161, Thông tư 66, Dự thảo quy chế...</p>
+                            <p class="text-[11px] text-slate-400">Hỗ trợ cả PDF đóng dấu scan (tự động gửi AI đọc OCR)</p>
                         </div>
                         <div id="uploadedFilesListOtherDocs" class="space-y-2 hidden"></div>
                         <div>
@@ -492,7 +492,7 @@
                         </span>
                         <button onclick="document.getElementById('aiProgressPanel').classList.add('hidden')" class="text-slate-400 hover:text-white text-xs"><i class="fa-solid fa-xmark"></i></button>
                     </div>
-                    <div id="aiProgressLog" class="text-[11px] font-mono space-y-1 max-h-32 overflow-y-auto pr-1 text-slate-300"></div>
+                    <div id="aiProgressLog" class="text-[11px] font-mono space-y-1 max-h-36 overflow-y-auto pr-1 text-slate-300"></div>
                 </div>
 
                 <!-- Action & Formatting Toolbar -->
@@ -750,6 +750,17 @@
             <div class="p-5 overflow-y-auto space-y-4">
                 <!-- Panel 1: Gemini API -->
                 <div id="settingsPanelGemini" class="space-y-4">
+                    <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900 flex items-start gap-2.5">
+                        <i class="fa-solid fa-triangle-exclamation text-amber-600 mt-0.5 text-sm shrink-0"></i>
+                        <div class="space-y-1">
+                            <p class="font-semibold">Lưu ý quan trọng: Dùng Gemini API Key từ Google AI Studio (KHÔNG dùng nhầm <code>apiKey</code> trong cấu hình Firebase).</p>
+                            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-indigo-700 hover:text-indigo-900 font-semibold underline">
+                                <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                                Mở Google AI Studio để lấy / tạo Gemini API Key
+                            </a>
+                        </div>
+                    </div>
+
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 mb-1">Gemini API Key (Google AI Studio)</label>
                         <div class="flex gap-2">
@@ -761,7 +772,7 @@
                             </div>
                             <button onclick="saveGeminiKey()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">Lưu Key</button>
                         </div>
-                        <p class="text-[11px] text-slate-500 mt-1.5">Key được lưu trên trình duyệt của bạn. Hệ thống tự động dò lần lượt các model ưu tiên và dò động qua Google API nếu gặp lỗi.</p>
+                        <p class="text-[11px] text-slate-500 mt-1.5">Key được tự động làm sạch khoảng trắng/dấu ngoặc và lưu trên trình duyệt của bạn. Hệ thống sẽ ưu tiên model vừa chạy thành công và tự động dò model mới nếu gặp lỗi.</p>
                     </div>
 
                     <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200 space-y-2.5">
@@ -772,7 +783,7 @@
                                 <span>Kiểm tra & Dò Model</span>
                             </button>
                         </div>
-                        <div id="testGeminiOutput" class="text-[11px] font-mono bg-slate-900 text-slate-200 rounded-lg p-3 hidden max-h-40 overflow-y-auto space-y-1"></div>
+                        <div id="testGeminiOutput" class="text-[11px] font-mono bg-slate-900 text-slate-200 rounded-lg p-3 hidden max-h-48 overflow-y-auto space-y-1"></div>
                     </div>
                 </div>
 
@@ -894,6 +905,7 @@
         // ==================== STATE MANAGEMENT ====================
         const STORAGE_KEYS = {
             GEMINI_KEY: 'ai_minutes_gemini_key',
+            WORKING_MODEL: 'ai_minutes_working_model',
             FIREBASE_CFG: 'ai_minutes_firebase_config',
             FIREBASE_COL: 'ai_minutes_firebase_collection',
             LOCAL_ARCHIVE: 'ai_minutes_local_archive',
@@ -903,21 +915,28 @@
         const PRIORITY_MODELS = [
             'gemini-2.5-flash',
             'gemini-2.5-pro',
+            'gemini-2.5-flash-lite',
             'gemini-2.0-flash',
             'gemini-2.0-flash-lite',
+            'gemini-2.0-flash-exp',
             'gemini-1.5-flash',
             'gemini-1.5-pro'
         ];
 
+        const MAX_SCANNED_PDF_BYTES = 18 * 1024 * 1024; // 18MB
+
         const appState = {
-            activeTab: 'tcm', // 'tcm' | 'other' | 'archive'
+            activeTab: 'tcm',         // 'tcm' | 'other' | 'archive'
             activeDocCategory: 'tcm', // 'tcm' | 'other'
-            tcmFiles: [],        // { id, name, size, text, chars }
-            otherDocFiles: [],   // { id, name, size, text, chars }
+            tcmFiles: [],             // { id, name, size, text, chars, isScannedPdf, base64, mimeType }
+            otherDocFiles: [],        // { id, name, size, text, chars, isScannedPdf, base64, mimeType }
             otherTemplate: {
                 name: '',
                 html: '',
-                rawText: ''
+                rawText: '',
+                isScannedPdf: false,
+                base64: '',
+                mimeType: ''
             },
             otherSigners: [
                 { role: 'THƯ KÝ CUỘC HỌP', name: 'Trần Văn B' },
@@ -950,7 +969,7 @@
             renderOtherSigners();
 
             // Load Gemini Key
-            const savedKey = localStorage.getItem(STORAGE_KEYS.GEMINI_KEY) || '';
+            const savedKey = cleanApiKey(localStorage.getItem(STORAGE_KEYS.GEMINI_KEY) || '');
             document.getElementById('inputGeminiKey').value = savedKey;
             updateGeminiBadge();
 
@@ -1037,13 +1056,13 @@
             };
             const el = document.createElement('div');
             el.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg text-xs font-medium transition-all transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
-            el.innerHTML = `<i class="fa-solid ${icons[type] || icons.info} text-sm shrink-0"></i><span class="flex-1">${message}</span>`;
+            el.innerHTML = `<i class="fa-solid ${icons[type] || icons.info} text-sm shrink-0"></i><span class="flex-1">${escapeHtml(message)}</span>`;
             container.appendChild(el);
             requestAnimationFrame(() => el.classList.remove('translate-y-2', 'opacity-0'));
             setTimeout(() => {
                 el.classList.add('opacity-0', 'translate-y-2');
                 setTimeout(() => el.remove(), 300);
-            }, 4000);
+            }, 4500);
         }
 
         function openModal(id) {
@@ -1134,7 +1153,6 @@
             if (raw) {
                 try { cfg = JSON.parse(raw); } catch (e) {}
             }
-            // Fallback to current Tab 1 values if not yet saved
             if (!cfg) {
                 cfg = {
                     tenTruong: document.getElementById('tcmTenTruong').value.trim(),
@@ -1158,7 +1176,6 @@
             if (cfg.vangMat) document.getElementById('otherVangMat').value = cfg.vangMat;
             if (cfg.chiTietTP) document.getElementById('otherChiTietTP').value = cfg.chiTietTP;
 
-            // Update default signers names
             const thuKyName = (cfg.thuKy || '').split('-')[0].trim();
             const chuTriName = (cfg.chuTri || '').split('-')[0].trim();
             if (appState.otherSigners[0] && thuKyName) appState.otherSigners[0].name = thuKyName;
@@ -1167,7 +1184,7 @@
             showToast('Đã điền thông tin từ cấu hình Tổ mặc định!', 'success');
         }
 
-        // ==================== MULTI-FORMAT FILE PARSING ====================
+        // ==================== MULTI-FORMAT FILE PARSING & SCANNED PDF OCR ====================
         function setupDropZone(elementId, onFilesCallback) {
             const dz = document.getElementById(elementId);
             if (!dz) return;
@@ -1192,17 +1209,40 @@
             return (bytes / 1048576).toFixed(2) + ' MB';
         }
 
+        function fileToBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => {
+                    const res = String(reader.result || '');
+                    const idx = res.indexOf(',');
+                    resolve(idx >= 0 ? res.slice(idx + 1) : res);
+                };
+                reader.onerror = () => reject(new Error('Không thể đọc dữ liệu Base64 của file.'));
+                reader.readAsDataURL(file);
+            });
+        }
+
         async function extractTextFromPDF(file) {
             const arrayBuffer = await file.arrayBuffer();
             const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
             let fullText = '';
+            let realTextCombined = '';
             for (let i = 1; i <= pdf.numPages; i++) {
                 const page = await pdf.getPage(i);
                 const content = await page.getTextContent();
                 const pageText = content.items.map(item => item.str).join(' ');
                 fullText += `[Trang ${i}]\n${pageText}\n\n`;
+                realTextCombined += pageText;
             }
-            return fullText.trim();
+            const realChars = realTextCombined.replace(/\s+/g, '').length;
+            const avgCharsPerPage = pdf.numPages > 0 ? realChars / pdf.numPages : 0;
+            const isScanned = realChars < 150 || avgCharsPerPage < 40;
+            return {
+                text: fullText.trim(),
+                numPages: pdf.numPages,
+                realChars,
+                isScanned
+            };
         }
 
         async function handleFilesUpload(fileList, target) {
@@ -1213,12 +1253,26 @@
                 try {
                     const ext = file.name.split('.').pop().toLowerCase();
                     let extractedText = '';
+                    let isScannedPdf = false;
+                    let base64 = '';
+                    let mimeType = '';
+
                     if (ext === 'docx') {
                         const ab = await file.arrayBuffer();
                         const res = await mammoth.extractRawText({ arrayBuffer: ab });
                         extractedText = res.value.trim();
                     } else if (ext === 'pdf') {
-                        extractedText = await extractTextFromPDF(file);
+                        const pdfInfo = await extractTextFromPDF(file);
+                        extractedText = pdfInfo.text;
+                        if (pdfInfo.isScanned) {
+                            if (file.size > MAX_SCANNED_PDF_BYTES) {
+                                showToast(`File PDF scan ${file.name} vượt quá 18MB (${formatFileSize(file.size)}), không thể gửi trực tiếp OCR.`, 'warning');
+                                continue;
+                            }
+                            isScannedPdf = true;
+                            mimeType = 'application/pdf';
+                            base64 = await fileToBase64(file);
+                        }
                     } else if (ext === 'txt') {
                         extractedText = (await file.text()).trim();
                     } else {
@@ -1226,7 +1280,7 @@
                         continue;
                     }
 
-                    if (!extractedText) {
+                    if (!extractedText && !isScannedPdf) {
                         showToast(`Không trích xuất được chữ từ ${file.name}`, 'warning');
                         continue;
                     }
@@ -1236,9 +1290,12 @@
                         name: file.name,
                         size: file.size,
                         text: extractedText,
-                        chars: extractedText.length
+                        chars: extractedText.length,
+                        isScannedPdf,
+                        base64,
+                        mimeType
                     });
-                    showToast(`Đã nạp: ${file.name}`, 'success');
+                    showToast(isScannedPdf ? `Đã nạp PDF scan (OCR trực tiếp): ${file.name}` : `Đã nạp: ${file.name}`, 'success');
                 } catch (err) {
                     showToast(`Lỗi đọc file ${file.name}: ${err.message}`, 'error');
                 }
@@ -1264,12 +1321,18 @@
             }
             listEl.classList.remove('hidden');
             listEl.innerHTML = arr.map(f => `
-                <div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+                <div class="flex items-center justify-between gap-2 bg-slate-50 border ${f.isScannedPdf ? 'border-amber-200 bg-amber-50/40' : 'border-slate-200'} rounded-xl px-3 py-2">
                     <div class="min-w-0 flex-1">
                         <p class="text-xs font-semibold text-slate-800 truncate" title="${escapeHtml(f.name)}">
-                            <i class="fa-solid fa-file-lines text-indigo-500 mr-1.5"></i>${escapeHtml(f.name)}
+                            <i class="fa-solid ${f.isScannedPdf ? 'fa-file-pdf text-amber-600' : 'fa-file-lines text-indigo-500'} mr-1.5"></i>${escapeHtml(f.name)}
                         </p>
-                        <p class="text-[10px] text-slate-500">${formatFileSize(f.size)} • ${f.chars.toLocaleString('vi-VN')} ký tự</p>
+                        <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
+                            <span class="text-[10px] text-slate-500">${formatFileSize(f.size)}</span>
+                            ${f.isScannedPdf
+                                ? `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200 text-[10px] font-semibold"><i class="fa-solid fa-eye"></i> PDF scan • Gửi thẳng AI đọc OCR</span>`
+                                : `<span class="text-[10px] text-slate-500">• ${f.chars.toLocaleString('vi-VN')} ký tự</span>`
+                            }
+                        </div>
                     </div>
                     <div class="flex items-center gap-1 shrink-0">
                         <button onclick="previewUploadedFile('${target}', '${f.id}')" title="Xem nội dung trích xuất" class="p-1.5 rounded-lg hover:bg-indigo-100 text-indigo-600 text-xs"><i class="fa-solid fa-eye"></i></button>
@@ -1284,7 +1347,18 @@
             const f = arr.find(x => x.id === id);
             if (!f) return;
             document.getElementById('previewModalTitle').textContent = `Nội dung trích xuất: ${f.name}`;
-            document.getElementById('previewModalBody').innerHTML = `<pre class="whitespace-pre-wrap font-sans text-xs text-slate-800 bg-white p-4 rounded-xl border border-slate-200 leading-relaxed">${escapeHtml(f.text)}</pre>`;
+            if (f.isScannedPdf) {
+                document.getElementById('previewModalBody').innerHTML = `
+                    <div class="bg-amber-50 border border-amber-200 rounded-xl p-5 text-amber-900 space-y-2">
+                        <div class="flex items-center gap-2 font-bold text-sm text-amber-800">
+                            <i class="fa-solid fa-file-pdf text-lg text-amber-600"></i>
+                            <span>PDF dạng scan / ảnh chụp (${formatFileSize(f.size)})</span>
+                        </div>
+                        <p class="text-xs leading-relaxed">File PDF này là bản scan/ảnh chụp, hệ thống sẽ gửi trực tiếp file PDF gốc sang Gemini để AI tự nhận dạng chữ (OCR).</p>
+                    </div>`;
+            } else {
+                document.getElementById('previewModalBody').innerHTML = `<pre class="whitespace-pre-wrap font-sans text-xs text-slate-800 bg-white p-4 rounded-xl border border-slate-200 leading-relaxed">${escapeHtml(f.text)}</pre>`;
+            }
             openModal('previewModal');
         }
 
@@ -1304,6 +1378,9 @@
                 const ext = file.name.split('.').pop().toLowerCase();
                 let html = '';
                 let rawText = '';
+                let isScannedPdf = false;
+                let base64 = '';
+                let mimeType = '';
 
                 if (ext === 'docx') {
                     const ab = await file.arrayBuffer();
@@ -1312,8 +1389,20 @@
                     html = htmlRes.value.trim();
                     rawText = txtRes.value.trim();
                 } else if (ext === 'pdf') {
-                    rawText = await extractTextFromPDF(file);
-                    html = `<pre style="white-space:pre-wrap;font-family:'Times New Roman',serif;">${escapeHtml(rawText)}</pre>`;
+                    const pdfInfo = await extractTextFromPDF(file);
+                    rawText = pdfInfo.text;
+                    if (pdfInfo.isScanned) {
+                        if (file.size > MAX_SCANNED_PDF_BYTES) {
+                            showToast(`File mẫu PDF scan vượt quá 18MB (${formatFileSize(file.size)}).`, 'warning');
+                            return;
+                        }
+                        isScannedPdf = true;
+                        mimeType = 'application/pdf';
+                        base64 = await fileToBase64(file);
+                        html = '';
+                    } else {
+                        html = `<pre style="white-space:pre-wrap;font-family:'Times New Roman',serif;">${escapeHtml(rawText)}</pre>`;
+                    }
                 } else if (ext === 'txt') {
                     rawText = (await file.text()).trim();
                     html = `<pre style="white-space:pre-wrap;font-family:'Times New Roman',serif;">${escapeHtml(rawText)}</pre>`;
@@ -1322,8 +1411,10 @@
                     return;
                 }
 
-                appState.otherTemplate = { name: file.name, html, rawText };
-                document.getElementById('otherTemplateFileName').innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600 mr-1"></i>Đã nạp mẫu: <strong>${escapeHtml(file.name)}</strong> (${rawText.length.toLocaleString('vi-VN')} ký tự)`;
+                appState.otherTemplate = { name: file.name, html, rawText, isScannedPdf, base64, mimeType };
+                document.getElementById('otherTemplateFileName').innerHTML = isScannedPdf
+                    ? `<i class="fa-solid fa-circle-check text-emerald-600 mr-1"></i>Đã nạp mẫu: <strong>${escapeHtml(file.name)}</strong> <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200 text-[10px] font-semibold ml-1">PDF scan • Gửi thẳng AI đọc OCR</span>`
+                    : `<i class="fa-solid fa-circle-check text-emerald-600 mr-1"></i>Đã nạp mẫu: <strong>${escapeHtml(file.name)}</strong> (${rawText.length.toLocaleString('vi-VN')} ký tự)`;
                 document.getElementById('otherTemplateActions').classList.remove('hidden');
                 document.getElementById('fileInputOtherTemplate').value = '';
                 showToast(`Đã nạp file mẫu: ${file.name}`, 'success');
@@ -1333,14 +1424,25 @@
         }
 
         function previewOtherTemplate() {
-            if (!appState.otherTemplate.html) return;
+            if (!appState.otherTemplate.name) return;
             document.getElementById('previewModalTitle').textContent = `Xem nhanh file mẫu: ${appState.otherTemplate.name}`;
-            document.getElementById('previewModalBody').innerHTML = `<div class="a4-paper" style="min-height:auto; box-shadow:none;">${appState.otherTemplate.html}</div>`;
+            if (appState.otherTemplate.isScannedPdf) {
+                document.getElementById('previewModalBody').innerHTML = `
+                    <div class="bg-amber-50 border border-amber-200 rounded-xl p-5 text-amber-900 space-y-2">
+                        <div class="flex items-center gap-2 font-bold text-sm text-amber-800">
+                            <i class="fa-solid fa-file-pdf text-lg text-amber-600"></i>
+                            <span>File mẫu PDF dạng scan / ảnh chụp</span>
+                        </div>
+                        <p class="text-xs leading-relaxed">File PDF này là bản scan/ảnh chụp, hệ thống sẽ gửi trực tiếp file PDF gốc sang Gemini để AI tự nhận dạng chữ (OCR) và tái tạo đúng bố cục mẫu.</p>
+                    </div>`;
+            } else {
+                document.getElementById('previewModalBody').innerHTML = `<div class="a4-paper" style="min-height:auto; box-shadow:none;">${appState.otherTemplate.html}</div>`;
+            }
             openModal('previewModal');
         }
 
         function clearOtherTemplate() {
-            appState.otherTemplate = { name: '', html: '', rawText: '' };
+            appState.otherTemplate = { name: '', html: '', rawText: '', isScannedPdf: false, base64: '', mimeType: '' };
             document.getElementById('otherTemplateFileName').textContent = 'Tải lên File Mẫu biên bản / Phiếu xin ý kiến';
             document.getElementById('otherTemplateActions').classList.add('hidden');
         }
@@ -1348,24 +1450,20 @@
         function autoExtractInfoFromTemplate() {
             const txt = appState.otherTemplate.rawText || document.getElementById('directTextOtherTemplate').value.trim();
             if (!txt) {
-                showToast('Chưa có nội dung file mẫu để trích xuất!', 'warning');
+                showToast('Chưa có nội dung chữ trong file mẫu để trích xuất tự động!', 'warning');
                 return;
             }
             let foundCount = 0;
 
-            // Extract Trường / Đơn vị
             const mTruong = txt.match(/(TRƯỜNG\s+[^\n\r]+)/i);
             if (mTruong) { document.getElementById('otherDonVi').value = mTruong[1].trim(); foundCount++; }
 
-            // Extract Tổ
             const mTo = txt.match(/(?:Tên\s+Tổ[^:\n]*:|TỔ\s*:)([^\n\r]+)/i);
             if (mTo) { document.getElementById('otherTo').value = mTo[1].trim().replace(/\.$/, ''); foundCount++; }
 
-            // Extract Địa điểm
             const mDiaDiem = txt.match(/Địa\s+điểm(?:\s+họp)?\s*:([^\n\r]+)/i);
             if (mDiaDiem && !mDiaDiem[1].includes('....')) { document.getElementById('otherDiaDiem').value = mDiaDiem[1].trim(); foundCount++; }
 
-            // Extract Chủ trì / Chủ tọa
             const mChuTri = txt.match(/(?:Chủ\s+trì|Chủ\s+tọa)[^:\n]*:([^\n\r]+)/i);
             if (mChuTri && !mChuTri[1].includes('....')) {
                 const val = mChuTri[1].trim();
@@ -1374,7 +1472,6 @@
                 foundCount++;
             }
 
-            // Extract Thư ký
             const mThuKy = txt.match(/Thư\s+ký[^:\n]*:([^\n\r]+)/i);
             if (mThuKy && !mThuKy[1].includes('....')) {
                 const val = mThuKy[1].trim();
@@ -1383,7 +1480,6 @@
                 foundCount++;
             }
 
-            // Extract Tổng số thành viên
             const mTong = txt.match(/Tổng\s+số(?:\s+thành\s+viên)?[^:\n]*:\s*(\d+)([^\n\r]*)/i);
             if (mTong) {
                 document.getElementById('otherTongSo').value = mTong[1];
@@ -1395,7 +1491,6 @@
             const mVang = txt.match(/Vắng(?:\s+mặt)?\s*:\s*(\d+)/i);
             if (mVang) { document.getElementById('otherVangMat').value = mVang[1]; }
 
-            // Extract Địa danh ngày tháng
             const mNgay = txt.match(/([A-ZÀ-Ỹa-zà-ỹ\s]+,\s*ngày\s+\d+\s+tháng\s+\d+\s+năm\s+\d{4})/);
             if (mNgay) { document.getElementById('otherDiaDanhNgay').value = mNgay[1].trim(); foundCount++; }
 
@@ -1432,6 +1527,10 @@
         }
 
         // ==================== GEMINI API & AUTO MODEL FALLBACK ====================
+        function cleanApiKey(raw) {
+            return String(raw || '').replace(/[\s"'`]/g, '');
+        }
+
         function toggleKeyVisibility() {
             const inp = document.getElementById('inputGeminiKey');
             const icon = document.getElementById('eyeIcon');
@@ -1445,14 +1544,25 @@
         }
 
         function saveGeminiKey() {
-            const key = document.getElementById('inputGeminiKey').value.trim();
+            const raw = document.getElementById('inputGeminiKey').value;
+            const key = cleanApiKey(raw);
+            document.getElementById('inputGeminiKey').value = key;
             localStorage.setItem(STORAGE_KEYS.GEMINI_KEY, key);
             updateGeminiBadge();
-            showToast(key ? 'Đã lưu Gemini API Key!' : 'Đã xóa Gemini API Key.', key ? 'success' : 'info');
+
+            if (!key) {
+                showToast('Đã xóa Gemini API Key.', 'info');
+                return;
+            }
+            if (!key.startsWith('AIza') || key.length < 30) {
+                showToast('Cảnh báo: Gemini API Key thường bắt đầu bằng "AIza" và dài ~39 ký tự. Hãy kiểm tra lại xem có dán nhầm không!', 'warning');
+            } else {
+                showToast('Đã làm sạch và lưu Gemini API Key!', 'success');
+            }
         }
 
         function updateGeminiBadge() {
-            const key = localStorage.getItem(STORAGE_KEYS.GEMINI_KEY);
+            const key = cleanApiKey(localStorage.getItem(STORAGE_KEYS.GEMINI_KEY));
             const badge = document.getElementById('badgeGeminiStatus');
             if (key && key.length > 10) {
                 badge.className = 'hidden lg:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border bg-emerald-50 border-emerald-200 text-emerald-700 transition-colors';
@@ -1463,16 +1573,61 @@
             }
         }
 
-        async function callGeminiWithFallback(prompt, onProgress) {
-            const apiKey = (localStorage.getItem(STORAGE_KEYS.GEMINI_KEY) || '').trim();
+        function isInvalidApiKeyError(errMsg, statusCode) {
+            const lower = String(errMsg || '').toLowerCase();
+            if (lower.includes('api key not valid') || lower.includes('api_key_invalid') || lower.includes('invalid api key')) {
+                return true;
+            }
+            if ((statusCode === 403 || lower.includes('permission denied')) && (lower.includes('api key') || lower.includes('generative language api') || lower.includes('not enabled'))) {
+                return true;
+            }
+            return false;
+        }
+
+        function sortDiscoveredModels(models) {
+            const getRank = (name) => {
+                if (name.includes('gemini-2.5')) return 1;
+                if (name.includes('gemini-2.0')) return 2;
+                return 3;
+            };
+            return [...models].sort((a, b) => getRank(a) - getRank(b));
+        }
+
+        function filterValidGeminiModels(rawModels) {
+            const excluded = /(embedding|imagen|veo|tts|aqa|robotics)/i;
+            return (rawModels || [])
+                .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+                .map(m => m.name.replace(/^models\//, ''))
+                .filter(name => name.includes('gemini') && !excluded.test(name));
+        }
+
+        async function callGeminiWithFallback(prompt, onProgress, attachments = []) {
+            const apiKey = cleanApiKey(localStorage.getItem(STORAGE_KEYS.GEMINI_KEY));
             if (!apiKey) {
                 throw new Error('Vui lòng nhập Gemini API Key trong mục "Cài đặt API & Firebase" trước khi sử dụng.');
             }
 
             const triedModels = new Set();
-            const log = (msg, status = 'info') => {
-                if (typeof onProgress === 'function') onProgress(msg, status);
+            const log = (msg, status = 'info', isHtml = false) => {
+                if (typeof onProgress === 'function') onProgress(msg, status, isHtml);
             };
+
+            const parts = [{ text: prompt }];
+            if (Array.isArray(attachments) && attachments.length > 0) {
+                attachments.forEach(att => {
+                    if (att && att.base64 && att.mimeType) {
+                        parts.push({
+                            inline_data: {
+                                mime_type: att.mimeType,
+                                data: att.base64
+                            }
+                        });
+                    }
+                });
+                log(`Đính kèm ${attachments.length} file PDF scan gửi trực tiếp để Gemini đọc OCR...`, 'info');
+            }
+
+            const INVALID_KEY_MSG = 'API Key không hợp lệ! Vui lòng kiểm tra lại Gemini API Key lấy tại Google AI Studio (aistudio.google.com/apikey) — lưu ý KHÔNG dán nhầm apiKey của Firebase.';
 
             async function tryModel(modelName) {
                 triedModels.add(modelName);
@@ -1483,7 +1638,7 @@
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({
-                            contents: [{ parts: [{ text: prompt }] }],
+                            contents: [{ parts }],
                             generationConfig: { temperature: 0.35, maxOutputTokens: 8192 }
                         })
                     });
@@ -1491,7 +1646,14 @@
                     const data = await response.json().catch(() => ({}));
                     if (!response.ok) {
                         const errMsg = data?.error?.message || `HTTP ${response.status}`;
-                        log(`✖ ${modelName} gặp lỗi (${response.status}): ${errMsg.slice(0, 85)} -> Chuyển model tiếp theo...`, 'error');
+                        if (isInvalidApiKeyError(errMsg, response.status)) {
+                            log(`✖ DỪNG NGAY: ${INVALID_KEY_MSG}`, 'error');
+                            log(`<button onclick="openSettingsModal('gemini')" class="mt-1 px-2.5 py-1 rounded bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-sans font-semibold"><i class="fa-solid fa-key mr-1"></i>Mở Cài đặt API Key ngay</button>`, 'error', true);
+                            const fatalErr = new Error(INVALID_KEY_MSG);
+                            fatalErr.isFatalKeyError = true;
+                            throw fatalErr;
+                        }
+                        log(`✖ ${modelName} gặp lỗi (${response.status}): ${errMsg.slice(0, 90)} -> Chuyển model tiếp theo...`, 'error');
                         return null;
                     }
 
@@ -1501,16 +1663,26 @@
                         return null;
                     }
 
+                    localStorage.setItem(STORAGE_KEYS.WORKING_MODEL, modelName);
                     log(`✔ Thành công với model: ${modelName}!`, 'success');
                     return { text: text.trim(), model: modelName };
                 } catch (netErr) {
+                    if (netErr.isFatalKeyError) throw netErr;
                     log(`✖ ${modelName} lỗi mạng: ${netErr.message}`, 'error');
                     return null;
                 }
             }
 
+            // Build candidate list: last working model first, then PRIORITY_MODELS
+            const savedWorking = localStorage.getItem(STORAGE_KEYS.WORKING_MODEL);
+            const candidateModels = [];
+            if (savedWorking) candidateModels.push(savedWorking);
+            PRIORITY_MODELS.forEach(m => {
+                if (!candidateModels.includes(m)) candidateModels.push(m);
+            });
+
             // Phase 1: Priority Models
-            for (const model of PRIORITY_MODELS) {
+            for (const model of candidateModels) {
                 const res = await tryModel(model);
                 if (res) return res;
             }
@@ -1519,20 +1691,29 @@
             log('Toàn bộ model ưu tiên đều lỗi. Đang dò động tất cả model khả dụng của API Key...', 'warning');
             try {
                 const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
-                if (!listRes.ok) throw new Error(`HTTP ${listRes.status}`);
-                const listData = await listRes.json();
-                const discovered = (listData.models || [])
-                    .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
-                    .map(m => m.name.replace(/^models\//, ''))
-                    .filter(name => !triedModels.has(name) && name.includes('gemini'));
+                const listData = await listRes.json().catch(() => ({}));
+                if (!listRes.ok) {
+                    const errMsg = listData?.error?.message || `HTTP ${listRes.status}`;
+                    if (isInvalidApiKeyError(errMsg, listRes.status)) {
+                        log(`✖ DỪNG NGAY: ${INVALID_KEY_MSG}`, 'error');
+                        log(`<button onclick="openSettingsModal('gemini')" class="mt-1 px-2.5 py-1 rounded bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-sans font-semibold"><i class="fa-solid fa-key mr-1"></i>Mở Cài đặt API Key ngay</button>`, 'error', true);
+                        throw new Error(INVALID_KEY_MSG);
+                    }
+                    throw new Error(errMsg);
+                }
+
+                const discovered = sortDiscoveredModels(
+                    filterValidGeminiModels(listData.models).filter(name => !triedModels.has(name))
+                );
 
                 if (discovered.length === 0) throw new Error('Không còn model Gemini nào khả dụng.');
-                log(`Tìm thấy ${discovered.length} model bổ sung. Đang thử tuần tự...`, 'info');
+                log(`Tìm thấy ${discovered.length} model bổ sung (${discovered.slice(0, 4).join(', ')}...). Đang thử tuần tự...`, 'info');
                 for (const model of discovered) {
                     const res = await tryModel(model);
                     if (res) return res;
                 }
             } catch (discErr) {
+                if (discErr.message === INVALID_KEY_MSG || discErr.isFatalKeyError) throw discErr;
                 log(`✖ Lỗi dò động model: ${discErr.message}`, 'error');
             }
 
@@ -1541,22 +1722,51 @@
 
         async function testGeminiConnection() {
             saveGeminiKey();
+            const apiKey = cleanApiKey(localStorage.getItem(STORAGE_KEYS.GEMINI_KEY));
             const out = document.getElementById('testGeminiOutput');
             const btn = document.getElementById('btnTestGemini');
             out.classList.remove('hidden');
             out.innerHTML = '';
+
+            if (!apiKey) {
+                out.innerHTML = `<div class="text-rose-400">Vui lòng nhập Gemini API Key trước!</div>`;
+                return;
+            }
+
             btn.disabled = true;
-            btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Đang dò...';
+            btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Đang kiểm tra...';
+
+            const writeOut = (msg, status = 'info', isHtml = false) => {
+                const color = status === 'success' ? 'text-emerald-400' : status === 'error' ? 'text-rose-400' : status === 'warning' ? 'text-amber-400' : 'text-slate-300';
+                out.innerHTML += `<div class="${color}">${isHtml ? msg : escapeHtml(msg)}</div>`;
+                out.scrollTop = out.scrollHeight;
+            };
 
             try {
-                const res = await callGeminiWithFallback('Trả lời đúng 1 câu ngắn: Kết nối thành công.', (msg, status) => {
-                    const color = status === 'success' ? 'text-emerald-400' : status === 'error' ? 'text-rose-400' : status === 'warning' ? 'text-amber-400' : 'text-slate-300';
-                    out.innerHTML += `<div class="${color}">${escapeHtml(msg)}</div>`;
-                    out.scrollTop = out.scrollHeight;
-                });
-                showToast(`Kết nối thành công bằng model ${res.model}!`, 'success');
+                writeOut('Bước 1: Xác thực API Key & liệt kê model khả dụng từ Google API...', 'info');
+                const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+                const listData = await listRes.json().catch(() => ({}));
+
+                if (!listRes.ok) {
+                    const errMsg = listData?.error?.message || `HTTP ${listRes.status}`;
+                    if (isInvalidApiKeyError(errMsg, listRes.status)) {
+                        const msg = 'API Key không hợp lệ! Vui lòng lấy đúng Gemini API Key tại Google AI Studio (aistudio.google.com/apikey) — KHÔNG dùng nhầm apiKey của Firebase.';
+                        writeOut(`✖ ${msg}`, 'error');
+                        showToast(msg, 'error');
+                        return;
+                    }
+                    throw new Error(errMsg);
+                }
+
+                const available = sortDiscoveredModels(filterValidGeminiModels(listData.models));
+                writeOut(`✔ API Key hợp lệ! Tìm thấy ${available.length} model Gemini hỗ trợ sinh văn bản:`, 'success');
+                writeOut(`  → ${available.slice(0, 8).join(', ')}${available.length > 8 ? '...' : ''}`, 'info');
+
+                writeOut('Bước 2: Gửi thử yêu cầu ngắn tới model tốt nhất...', 'info');
+                const res = await callGeminiWithFallback('Trả lời đúng 1 câu ngắn: Kết nối thành công.', writeOut);
+                showToast(`Kết nối thành công! Đã lưu model ưu tiên: ${res.model}`, 'success');
             } catch (err) {
-                out.innerHTML += `<div class="text-rose-400 font-bold mt-1">Thất bại: ${escapeHtml(err.message)}</div>`;
+                writeOut(`Thất bại: ${err.message}`, 'error');
                 showToast(err.message, 'error');
             } finally {
                 btn.disabled = false;
@@ -1564,12 +1774,13 @@
             }
         }
 
-        function appendProgressLog(msg, status = 'info') {
+        function appendProgressLog(msg, status = 'info', isHtml = false) {
             const panel = document.getElementById('aiProgressPanel');
             const logEl = document.getElementById('aiProgressLog');
             panel.classList.remove('hidden');
             const color = status === 'success' ? 'text-emerald-400 font-semibold' : status === 'error' ? 'text-rose-400' : status === 'warning' ? 'text-amber-300' : 'text-slate-300';
-            logEl.innerHTML += `<div class="${color}">[${new Date().toLocaleTimeString('vi-VN')}] ${escapeHtml(msg)}</div>`;
+            const content = isHtml ? msg : `[${new Date().toLocaleTimeString('vi-VN')}] ${escapeHtml(msg)}`;
+            logEl.innerHTML += `<div class="${color}">${content}</div>`;
             logEl.scrollTop = logEl.scrollHeight;
         }
 
@@ -1591,13 +1802,19 @@
             document.getElementById('aiProgressLog').innerHTML = '';
 
             let combinedDocs = '';
+            const attachments = [];
             appState.tcmFiles.forEach((f, idx) => {
-                combinedDocs += `\n--- VĂN BẢN ${idx + 1}: ${f.name} ---\n${f.text}\n`;
+                if (f.isScannedPdf && f.base64) {
+                    attachments.push({ mimeType: f.mimeType, base64: f.base64 });
+                    combinedDocs += `\n--- VĂN BẢN ${idx + 1}: ${f.name} (File PDF scan đính kèm trực tiếp - hãy đọc OCR toàn bộ nội dung) ---\n`;
+                } else {
+                    combinedDocs += `\n--- VĂN BẢN ${idx + 1}: ${f.name} ---\n${f.text}\n`;
+                }
             });
             const directText = document.getElementById('directTextTCM').value.trim();
             if (directText) combinedDocs += `\n--- NỘI DUNG DÁN TRỰC TIẾP ---\n${directText}\n`;
 
-            if (!combinedDocs.trim()) {
+            if (!combinedDocs.trim() && attachments.length === 0) {
                 showToast('Vui lòng nạp ít nhất 1 file văn bản hoặc dán nội dung chỉ đạo!', 'warning');
                 return;
             }
@@ -1638,7 +1855,7 @@ NỘI DUNG VĂN BẢN NGUỒN:
 ${combinedDocs.slice(0, 28000)}
 
 QUY ĐỊNH HTML ĐẦU RA (BẮT BUỘC):
-1. Chỉ trả về mã HTML sạch bên trong trang A4 (KHÔNG <html>, <head>, <body>, KHÔNG bọc \`\`\`html).
+1. Chỉ trả về mã HTML sạch bên trong trang A4 (KHÔNG <html>, <head>, <body>, KHÔNG bọc markdown).
 2. Đầu trang là bảng Quốc hiệu - Tiêu ngữ 2 cột KHÔNG VIỀN dùng class="no-border" (style="width:100%; margin-bottom:12pt;"): cột trái (45%) ghi Đơn vị chủ quản, Tên trường (đậm), Tổ chuyên môn (đậm); cột phải (55%) ghi CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM / Độc lập - Tự do - Hạnh phúc (đậm).
 3. Tên biên bản IN HOA, căn giữa, in đậm, cỡ 14pt, tiếp theo là trích yếu in nghiêng căn giữa.
 4. Nội dung có các mục I, II, III... mạch lạc, ý kiến thảo luận cụ thể, bảng phân công dùng <table class="data-table">.
@@ -1649,7 +1866,7 @@ QUY ĐỊNH HTML ĐẦU RA (BẮT BUỘC):
             spinner.classList.add('fa-spin');
 
             try {
-                const res = await callGeminiWithFallback(prompt, appendProgressLog);
+                const res = await callGeminiWithFallback(prompt, appendProgressLog, attachments);
                 document.getElementById('editorPaper').innerHTML = cleanHtmlFromMarkdown(res.text);
                 setActiveDocCategory('tcm');
                 document.getElementById('docTitleInput').value = `${info.loaiBB} - ${info.toCM}`;
@@ -1670,17 +1887,30 @@ QUY ĐỊNH HTML ĐẦU RA (BẮT BUỘC):
             const spinner = document.getElementById('aiProgressSpinner');
             document.getElementById('aiProgressLog').innerHTML = '';
 
-            // Gather reference documents (smart truncation per file if multiple)
             let combinedDocs = '';
-            const maxCharsPerDoc = appState.otherDocFiles.length > 0 ? Math.floor(26000 / Math.max(1, appState.otherDocFiles.length)) : 20000;
+            const attachments = [];
+            const textDocs = appState.otherDocFiles.filter(f => !f.isScannedPdf);
+            const maxCharsPerDoc = textDocs.length > 0 ? Math.floor(26000 / Math.max(1, textDocs.length)) : 20000;
+
             appState.otherDocFiles.forEach((f, idx) => {
-                combinedDocs += `\n=== VĂN BẢN CĂN CỨ ${idx + 1}: ${f.name} ===\n${f.text.slice(0, maxCharsPerDoc)}\n`;
+                if (f.isScannedPdf && f.base64) {
+                    attachments.push({ mimeType: f.mimeType, base64: f.base64 });
+                    combinedDocs += `\n=== VĂN BẢN CĂN CỨ ${idx + 1}: ${f.name} (File PDF scan đính kèm trực tiếp - hãy đọc OCR toàn bộ nội dung) ===\n`;
+                } else {
+                    combinedDocs += `\n=== VĂN BẢN CĂN CỨ ${idx + 1}: ${f.name} ===\n${f.text.slice(0, maxCharsPerDoc)}\n`;
+                }
             });
             const directDocs = document.getElementById('directTextOtherDocs').value.trim();
             if (directDocs) combinedDocs += `\n=== NỘI DUNG CĂN CỨ DÁN TRỰC TIẾP ===\n${directDocs}\n`;
 
-            // Gather template
-            const templateContent = appState.otherTemplate.html || document.getElementById('directTextOtherTemplate').value.trim();
+            let templateContent = '';
+            if (appState.otherTemplate.isScannedPdf && appState.otherTemplate.base64) {
+                attachments.push({ mimeType: appState.otherTemplate.mimeType, base64: appState.otherTemplate.base64 });
+                templateContent = `[FILE MẪU LÀ BẢN PDF SCAN ĐÍNH KÈM: ${appState.otherTemplate.name} — Hãy đọc OCR và tái tạo chính xác 100% bố cục, bảng biểu, checkbox của file mẫu này]`;
+            } else {
+                templateContent = appState.otherTemplate.html || document.getElementById('directTextOtherTemplate').value.trim();
+            }
+
             if (!templateContent) {
                 showToast('Vui lòng tải lên File Mẫu biên bản / Phiếu mẫu (hoặc dán mẫu trực tiếp)!', 'warning');
                 return;
@@ -1726,7 +1956,7 @@ VĂN BẢN CĂN CỨ / NỘI DUNG CẦN LẤY Ý KIẾN:
 ${combinedDocs || '(Không có văn bản căn cứ đính kèm, hãy hoàn thiện dựa trên ngữ cảnh của file mẫu)'}
 
 QUY ĐỊNH HTML ĐẦU RA (BẮT BUỘC):
-1. Chỉ trả về mã HTML sạch nằm trong thân trang A4 (KHÔNG <html>, <head>, <body>, KHÔNG bọc \`\`\`html).
+1. Chỉ trả về mã HTML sạch nằm trong thân trang A4 (KHÔNG <html>, <head>, <body>, KHÔNG bọc markdown).
 2. Bảng Quốc hiệu - Tiêu ngữ (nếu mẫu có ở đầu trang) và bảng Chữ ký cuối trang BẮT BUỘC dùng class="no-border" (và class="no-border signature-block" cho bảng chữ ký) để KHÔNG có viền khi xuất Word.
 3. Các bảng nội dung góp ý, bảng biểu dữ liệu trong thân mẫu BẮT BUỘC dùng class="data-table" để có viền mảnh 1px sắc nét khi xuất Word.
 4. Giữ nguyên và sử dụng chuẩn ký hiệu checkbox ☐ và ☑ đúng theo mẫu. Điền đầy đủ tất cả các dấu chấm (.....) bằng thông tin đã cung cấp.
@@ -1737,7 +1967,7 @@ QUY ĐỊNH HTML ĐẦU RA (BẮT BUỘC):
             spinner.classList.add('fa-spin');
 
             try {
-                const res = await callGeminiWithFallback(prompt, appendProgressLog);
+                const res = await callGeminiWithFallback(prompt, appendProgressLog, attachments);
                 document.getElementById('editorPaper').innerHTML = cleanHtmlFromMarkdown(res.text);
                 setActiveDocCategory('other');
                 const baseName = appState.otherTemplate.name ? appState.otherTemplate.name.replace(/\.[^.]+$/, '') : 'Biên bản theo mẫu';
